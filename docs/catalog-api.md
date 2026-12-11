@@ -1,0 +1,111 @@
+# Product Catalog API Documentation
+
+## Base URL
+
+http://localhost:5000/api
+
+## 1. List Products
+
+GET /products
+
+Returns products with pagination and filtering.
+
+### Query Parameters
+
+| Parameter | Description |
+|---|---|
+| page | Page number |
+| limit | Products per page (maximum 100) |
+| search | Search products by name |
+| category | Filter by category slug |
+| minPrice | Minimum product price |
+| maxPrice | Maximum product price |
+| inStock | true or false |
+
+### Example
+
+GET /products?page=1&limit=10
+
+GET /products?search=mouse
+
+GET /products?category=electronics
+
+GET /products?minPrice=100&maxPrice=2000
+
+GET /products?inStock=true
+
+### Response
+
+{
+  "data": [],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 30,
+    "totalPages": 3
+  }
+}
+
+## 2. Get Product Details
+
+GET /products/:id
+
+Returns details of an individual product.
+
+Example:
+
+GET /products/1
+
+Responses:
+- 200: Product found.
+- 400: Invalid product ID.
+- 404: Product not found.
+- 500: Server error.
+
+## 3. List Categories
+
+GET /products/categories
+
+Returns available product categories.
+
+Example response:
+
+{
+  "data": [
+    {
+      "id": 1,
+      "name": "Electronics",
+      "slug": "electronics"
+    }
+  ]
+}
+
+## 4. Validation
+
+- Page and limit must be positive integers.
+- Limit cannot exceed 100.
+- Price values must be non-negative numbers.
+- Minimum price cannot exceed maximum price.
+- inStock accepts only true or false.
+- Product IDs must be positive integers.
+
+## 5. Error Handling
+
+The API returns appropriate HTTP status codes.
+
+| Status | Meaning |
+|---|---|
+| 200 | Successful request |
+| 400 | Invalid query or parameter |
+| 404 | Product not found |
+| 500 | Internal server error |
+
+## 6. Frontend Integration
+
+The frontend can use these endpoints to:
+- Display product listings.
+- Implement product search.
+- Filter by category and price.
+- Show only available products.
+- Display individual product details.
+- Navigate between product pages.
