@@ -1,124 +1,75 @@
-# Project 3
+# Qveto Commerce
 
-## About the Project
+Project 2 is a full-stack commerce application for customers to browse a product catalog and for administrators to manage catalog data. Week 1 establishes the runnable project, database foundation, catalog API, authentication boundary, and connected frontend shell.
 
-A collaborative full-stack web development project built to provide a scalable, secure and user-friendly application.
+## Stack
 
-## Technology Stack
+- Frontend: React and Vite
+- Backend: Node.js and Express
+- Database: MySQL with `mysql2`
+- Authentication: password hashing and expiring bearer sessions
+- Tests: Jest/Supertest for the backend and Vitest/Testing Library for the frontend
 
-### Frontend
-- React.js
-- Vite
-- HTML5
-- CSS3
-- Axios
-- React Router
+## Repository Layout
 
-### Backend
-- Node.js
-- Express.js
-- JWT Authentication
-- bcryptjs
-- Multer
-- Helmet
+- `frontend/`: React application
+- `backend/`: Express API, migrations, seed data, and backend tests
+- `backend/database/migrations/`: ordered MySQL migrations
+- `docs/`: API, schema, and requirements documentation
+- `uploads/`: local upload directory; contents are ignored by Git
 
-### Database
-- MySQL
-- mysql2
+## Local Setup
 
-### Testing
-- Jest
-- Supertest
-- Vitest
-- React Testing Library
+Requirements: Node.js 20 or newer, npm, MySQL 8 or newer, and Git.
 
-### Code Quality
-- ESLint
-- Prettier
+1. Install frontend and backend dependencies:
 
-## Project Structure
+	```sh
+	cd frontend && npm ci
+	cd ../backend && npm ci
+	```
 
-- frontend/ - React frontend
-- backend/ - Express backend
-- database/migrations/ - Database schema migrations
-- database/seed/ - Initial and test data
-- tests/ - Application tests
-- docs/ - Technical documentation
-- uploads/ - Uploaded files (not tracked by Git)
+2. Create local environment files and set database credentials:
 
-## Prerequisites
+	```sh
+	cp backend/.env.example backend/.env
+	cp frontend/.env.example frontend/.env
+	```
 
-- Node.js
-- npm
-- MySQL Server
-- Git
+3. Create the database and apply migrations in order:
 
-## Installation
+	```sh
+	mysql -u root -p < backend/database/migrations/001_create_catalog_tables.sql
+	mysql -u root -p project3_db < backend/database/migrations/002_create_commerce_tables.sql
+	```
 
-### 1. Clone the repository
+4. Seed demo catalog data:
 
-git clone https://github.com/krithiiii-07/web-dev-interns-03-Project3.git
+	```sh
+	cd backend && npm run seed
+	```
 
-cd web-dev-interns-03-Project3
+5. Start the API and frontend in separate terminals:
 
-### 2. Install root dependencies
+	```sh
+	cd backend && npm run dev
+	```
 
-npm install
+	```sh
+	cd frontend && npm run dev
+	```
 
-### 3. Install frontend dependencies
+The API listens on `http://localhost:5000`; Vite serves the frontend on `http://localhost:5173`.
 
-cd frontend
-npm install
+## Checks
 
-### 4. Install backend dependencies
+```sh
+cd backend && npm test
+cd frontend && npm test -- --run
+```
 
-cd ../backend
-npm install
-
-### 5. Configure environment variables
-
-Copy .env.example to .env and update the local configuration.
-
-### 6. Run the application
-
-Start the backend:
-
-cd backend
-npm run dev
-
-Start the frontend in another terminal:
-
-cd frontend
-npm run dev
-
-## Testing
-
-Backend:
-
-cd backend
-npm test
-
-Frontend:
-
-cd frontend
-npm run test:run
-
-## Code Quality
-
-npm run lint
-npm run format:check
+See [Week 1 requirements](docs/week1-requirements.md), [catalog API](docs/catalog-api.md), and [database schema](docs/database-schema.md).
 
 ## Git Workflow
 
-- main: Stable and runnable branch.
-- feature branches: Individual development work.
-- Pull requests: Required for merging into main.
-- Code reviews: At least one team member should review changes.
-
-## Contributors
-
-Add team member names and responsibilities here.
-
-## License
-
-To be decided.
+Keep `main` runnable. Use an individual feature branch, make focused commits, and merge through a reviewed pull request.
