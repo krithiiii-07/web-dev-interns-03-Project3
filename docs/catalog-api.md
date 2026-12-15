@@ -53,10 +53,6 @@ GET /products?page=1&limit=10
 
 GET /products?search=mouse
 
-GET /products?category=electronics
-
-GET /products?minPrice=100&maxPrice=2000
-
 GET /products?inStock=true
 
 ### Response
@@ -77,12 +73,6 @@ GET /products/:id
 
 Returns details of an individual product.
 
-Example:
-
-GET /products/1
-
-Responses:
-- 200: Product found.
 - 400: Invalid product ID.
 - 404: Product not found.
 - 500: Server error.
@@ -98,12 +88,6 @@ Example response:
 {
   "data": [
     {
-      "id": 1,
-      "name": "Electronics",
-      "slug": "electronics"
-    }
-  ]
-}
 
 ## 4. Validation
 
