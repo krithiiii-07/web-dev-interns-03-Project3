@@ -1,0 +1,22 @@
+{
+  "name": "qveto-commerce",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "npm --prefix backend test && npm --prefix frontend run test:run",
+    "build": "npm --prefix frontend run build",
+    "lint": "eslint backend/src backend/tests backend/database/seed frontend/src frontend/vite.config.js",
+    "format": "prettier --write README.md docs backend/src backend/tests backend/database/seed frontend/src frontend/index.html frontend/package.json frontend/vite.config.js eslint.config.mjs package.json",
+    "format:check": "prettier --check README.md docs backend/src backend/tests backend/database/seed frontend/src frontend/index.html frontend/package.json frontend/vite.config.js eslint.config.mjs package.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react": "^7.37.5",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2"
+  }
+}

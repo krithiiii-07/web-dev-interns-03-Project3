@@ -11,13 +11,14 @@ describe('Authentication API', () => {
   beforeEach(() => jest.clearAllMocks());
 
   test('registers a customer and returns an expiring session', async () => {
-    pool.execute
-      .mockResolvedValueOnce([{ insertId: 7 }])
-      .mockResolvedValueOnce([{}]);
+    pool.execute.mockResolvedValueOnce([{ insertId: 7 }]).mockResolvedValueOnce([{}]);
 
-    const response = await request(app)
-      .post('/api/auth/register')
-      .send({ name: 'Test Customer', email: 'CUSTOMER@example.com', password: 'strongpass1', role: 'admin' });
+    const response = await request(app).post('/api/auth/register').send({
+      name: 'Test Customer',
+      email: 'CUSTOMER@example.com',
+      password: 'strongpass1',
+      role: 'admin',
+    });
 
     expect(response.status).toBe(201);
     expect(response.body.data.user.role).toBe('customer');
@@ -48,13 +49,17 @@ describe('Authentication API', () => {
   test('creates a session for valid credentials', async () => {
     const passwordHash = await bcrypt.hash('strongpass1', 4);
     pool.execute
-      .mockResolvedValueOnce([[{
-        id: 8,
-        name: 'Demo Admin',
-        email: 'admin@example.com',
-        password_hash: passwordHash,
-        role: 'admin',
-      }]])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 8,
+            name: 'Demo Admin',
+            email: 'admin@example.com',
+            password_hash: passwordHash,
+            role: 'admin',
+          },
+        ],
+      ])
       .mockResolvedValueOnce([{}]);
 
     const response = await request(app)
@@ -80,12 +85,16 @@ describe('Authentication API', () => {
 
   test('revokes the active session on logout', async () => {
     pool.execute
-      .mockResolvedValueOnce([[{
-        id: 7,
-        name: 'Test Customer',
-        email: 'customer@example.com',
-        role: 'customer',
-      }]])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 7,
+            name: 'Test Customer',
+            email: 'customer@example.com',
+            role: 'customer',
+          },
+        ],
+      ])
       .mockResolvedValueOnce([{}]);
 
     const response = await request(app)
@@ -97,12 +106,16 @@ describe('Authentication API', () => {
   });
 
   test('returns the current user for a valid session', async () => {
-    pool.execute.mockResolvedValueOnce([[{
-      id: 8,
-      name: 'Demo Admin',
-      email: 'admin@example.com',
-      role: 'admin',
-    }]]);
+    pool.execute.mockResolvedValueOnce([
+      [
+        {
+          id: 8,
+          name: 'Demo Admin',
+          email: 'admin@example.com',
+          role: 'admin',
+        },
+      ],
+    ]);
 
     const response = await request(app)
       .get('/api/auth/me')

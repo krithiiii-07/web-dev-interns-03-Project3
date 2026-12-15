@@ -31,15 +31,22 @@ router.post('/register', async (req, res) => {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
-  if (name.length < 2 || name.length > 100 || !emailPattern.test(email) ||
-      password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
-    return res.status(400).json({ error: 'Provide a valid name, email, and password (8-72 bytes)' });
+  if (
+    name.length < 2 ||
+    name.length > 100 ||
+    !emailPattern.test(email) ||
+    password.length < 8 ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    return res
+      .status(400)
+      .json({ error: 'Provide a valid name, email, and password (8-72 bytes)' });
   }
 
   try {
     const passwordHash = await bcrypt.hash(password, 10);
     const [result] = await pool.execute(
-      'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, \'customer\')',
+      "INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, 'customer')",
       [name, email, passwordHash]
     );
     const user = { id: result.insertId, name, email, role: 'customer' };

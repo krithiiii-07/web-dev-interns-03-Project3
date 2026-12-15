@@ -22,51 +22,54 @@ Project 2 is a full-stack commerce application for customers to browse a product
 
 Requirements: Node.js 20 or newer, npm, MySQL 8 or newer, and Git.
 
-1. Install frontend and backend dependencies:
+1. Install repository tooling, frontend dependencies, and backend dependencies:
 
-	```sh
-	cd frontend && npm ci
-	cd ../backend && npm ci
-	```
+   ```sh
+   npm ci
+   npm --prefix frontend ci
+   npm --prefix backend ci
+   ```
 
 2. Create local environment files and set database credentials:
 
-	```sh
-	cp backend/.env.example backend/.env
-	cp frontend/.env.example frontend/.env
-	```
+   ```sh
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env
+   ```
 
 3. Create the database and apply migrations in order:
 
-	```sh
-	mysql -u root -p < backend/database/migrations/001_create_catalog_tables.sql
-	mysql -u root -p project3_db < backend/database/migrations/002_create_commerce_tables.sql
-	mysql -u root -p project3_db < backend/database/migrations/003_create_auth_sessions.sql
-	```
+   ```sh
+   mysql -u root -p < backend/database/migrations/001_create_catalog_tables.sql
+   mysql -u root -p project3_db < backend/database/migrations/002_create_commerce_tables.sql
+   mysql -u root -p project3_db < backend/database/migrations/003_create_auth_sessions.sql
+   ```
 
 4. Seed demo catalog data:
 
-	```sh
-	cd backend && npm run seed
-	```
+   ```sh
+   cd backend && npm run seed
+   ```
 
 5. Start the API and frontend in separate terminals:
 
-	```sh
-	cd backend && npm run dev
-	```
+   ```sh
+   cd backend && npm run dev
+   ```
 
-	```sh
-	cd frontend && npm run dev
-	```
+   ```sh
+   cd frontend && npm run dev
+   ```
 
 The API listens on `http://localhost:5000`; Vite serves the frontend on `http://localhost:5173`.
 
 ## Checks
 
 ```sh
-cd backend && npm test
-cd frontend && npm test -- --run
+npm test
+npm run build
+npm run lint
+npm run format:check
 ```
 
 See [Week 1 requirements](docs/week1-requirements.md), [catalog API](docs/catalog-api.md), and [database schema](docs/database-schema.md).

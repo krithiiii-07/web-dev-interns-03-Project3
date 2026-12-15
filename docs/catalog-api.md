@@ -38,15 +38,15 @@ Returns products with pagination and filtering.
 
 ### Query Parameters
 
-| Parameter | Description |
-|---|---|
-| page | Page number |
-| limit | Products per page (maximum 100) |
-| search | Search products by name |
-| category | Filter by category slug |
-| minPrice | Minimum product price |
-| maxPrice | Maximum product price |
-| inStock | true or false |
+| Parameter | Description                     |
+| --------- | ------------------------------- |
+| page      | Page number                     |
+| limit     | Products per page (maximum 100) |
+| search    | Search products by name         |
+| category  | Filter by category slug         |
+| minPrice  | Minimum product price           |
+| maxPrice  | Maximum product price           |
+| inStock   | true or false                   |
 
 ### Example
 
@@ -59,13 +59,13 @@ GET /products?inStock=true
 ### Response
 
 {
-  "data": [],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 30,
-    "totalPages": 3
-  }
+"data": [],
+"pagination": {
+"page": 1,
+"limit": 10,
+"total": 30,
+"totalPages": 3
+}
 }
 
 ## 2. Get Product Details
@@ -87,8 +87,8 @@ Returns available product categories.
 Example response:
 
 {
-  "data": [
-    {
+"data": [
+{
 
 ## 4. Validation
 
@@ -103,16 +103,17 @@ Example response:
 
 The API returns appropriate HTTP status codes.
 
-| Status | Meaning |
-|---|---|
-| 200 | Successful request |
-| 400 | Invalid query or parameter |
-| 404 | Product not found |
-| 500 | Internal server error |
+| Status | Meaning                    |
+| ------ | -------------------------- |
+| 200    | Successful request         |
+| 400    | Invalid query or parameter |
+| 404    | Product not found          |
+| 500    | Internal server error      |
 
 ## 6. Frontend Integration
 
 The frontend can use these endpoints to:
+
 - Display product listings.
 - Implement product search.
 - Filter by category and price.

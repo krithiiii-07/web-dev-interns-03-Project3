@@ -22,7 +22,9 @@ describe('Administrator catalog API', () => {
   beforeEach(() => jest.clearAllMocks());
 
   test('denies a customer before opening a database transaction', async () => {
-    pool.execute.mockResolvedValueOnce([[{ id: 4, name: 'Customer', email: 'c@example.com', role: 'customer' }]]);
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 4, name: 'Customer', email: 'c@example.com', role: 'customer' }],
+    ]);
 
     const response = await request(app)
       .post('/api/admin/products')
@@ -34,11 +36,11 @@ describe('Administrator catalog API', () => {
   });
 
   test('allows an administrator to create a product and records opening stock', async () => {
-    pool.execute.mockResolvedValueOnce([[{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }]]);
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
     const connection = makeConnection();
-    connection.execute
-      .mockResolvedValueOnce([{ insertId: 15 }])
-      .mockResolvedValueOnce([{}]);
+    connection.execute.mockResolvedValueOnce([{ insertId: 15 }]).mockResolvedValueOnce([{}]);
     pool.getConnection.mockResolvedValueOnce(connection);
 
     const response = await request(app)
@@ -54,7 +56,9 @@ describe('Administrator catalog API', () => {
   });
 
   test('rejects fractional minor-unit prices', async () => {
-    pool.execute.mockResolvedValueOnce([[{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }]]);
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
 
     const response = await request(app)
       .post('/api/admin/products')
@@ -66,7 +70,9 @@ describe('Administrator catalog API', () => {
   });
 
   test('records a stock adjustment atomically with the new stock count', async () => {
-    pool.execute.mockResolvedValueOnce([[{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }]]);
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
     const connection = makeConnection();
     connection.execute
       .mockResolvedValueOnce([[{ stock_quantity: 4 }]])

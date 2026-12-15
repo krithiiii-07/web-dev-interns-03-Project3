@@ -6,13 +6,13 @@ Deliver a runnable commerce foundation with a customer catalog, customer authent
 
 ## Roles and Permissions
 
-| Capability | Customer | Administrator |
-|---|---:|---:|
-| Register a customer account and sign in/out | Yes | Sign in/out |
-| Browse categories and products | Yes | Yes |
-| Create or update catalog products | No | Yes |
-| Adjust product stock | No | Yes |
-| Access protected API routes | No | Yes |
+| Capability                                  | Customer | Administrator |
+| ------------------------------------------- | -------: | ------------: |
+| Register a customer account and sign in/out |      Yes |   Sign in/out |
+| Browse categories and products              |      Yes |           Yes |
+| Create or update catalog products           |       No |           Yes |
+| Adjust product stock                        |       No |           Yes |
+| Access protected API routes                 |       No |           Yes |
 
 Public registration must always create a `customer`. An administrator account is provisioned out of band; clients cannot choose an elevated role in a request body. Authorization is enforced by backend middleware, not by hiding frontend controls.
 
@@ -26,15 +26,15 @@ Public registration must always create a `customer`. An administrator account is
 
 ## Initial API Contract
 
-| Method and path | Access | Purpose |
-|---|---|---|
-| `POST /api/auth/register` | Public | Create a customer account |
-| `POST /api/auth/login` | Public | Start an expiring session |
-| `POST /api/auth/logout` | Authenticated | Revoke the current session |
-| `GET /api/products` | Public | Paginated catalog with filters |
-| `GET /api/products/:id` | Public | Product details |
-| `GET /api/products/categories` | Public | Category list |
-| `/api/admin/products` | Administrator | Create and update products and stock |
+| Method and path                | Access        | Purpose                              |
+| ------------------------------ | ------------- | ------------------------------------ |
+| `POST /api/auth/register`      | Public        | Create a customer account            |
+| `POST /api/auth/login`         | Public        | Start an expiring session            |
+| `POST /api/auth/logout`        | Authenticated | Revoke the current session           |
+| `GET /api/products`            | Public        | Paginated catalog with filters       |
+| `GET /api/products/:id`        | Public        | Product details                      |
+| `GET /api/products/categories` | Public        | Category list                        |
+| `/api/admin/products`          | Administrator | Create and update products and stock |
 
 ## Data and Security Rules
 
