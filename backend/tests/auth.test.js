@@ -95,4 +95,25 @@ describe('Authentication API', () => {
     expect(response.status).toBe(204);
     expect(pool.execute.mock.calls[1][0]).toContain('revoked_at');
   });
+
+  test('returns the current user for a valid session', async () => {
+    pool.execute.mockResolvedValueOnce([[{
+      id: 8,
+      name: 'Demo Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+    }]]);
+
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${'f'.repeat(43)}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.user).toEqual({
+      id: 8,
+      name: 'Demo Admin',
+      email: 'admin@example.com',
+      role: 'admin',
+    });
+  });
 });

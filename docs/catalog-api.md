@@ -25,6 +25,7 @@ Public registration always creates a `customer`; a submitted `role` is ignored. 
 ### Sign In and Sign Out
 
 - `POST /auth/login` accepts `email` and `password`, then returns an expiring bearer token.
+- `GET /auth/me` returns the current user for a valid bearer session.
 - `POST /auth/logout` requires `Authorization: Bearer <token>` and revokes that session.
 - Protected endpoints return `401` when the token is absent, invalid, expired, or revoked.
 - Administrator endpoints return `403` to authenticated non-administrators.

@@ -88,4 +88,8 @@ router.post('/logout', requireAuth, async (req, res) => {
   }
 });
 
+router.get('/me', requireAuth, (req, res) => {
+  return res.json({ data: { user: req.user } });
+});
+
 module.exports = router;
