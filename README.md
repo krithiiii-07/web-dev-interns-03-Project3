@@ -41,6 +41,7 @@ Requirements: Node.js 20 or newer, npm, MySQL 8 or newer, and Git.
 	```sh
 	mysql -u root -p < backend/database/migrations/001_create_catalog_tables.sql
 	mysql -u root -p project3_db < backend/database/migrations/002_create_commerce_tables.sql
+	mysql -u root -p project3_db < backend/database/migrations/003_create_auth_sessions.sql
 	```
 
 4. Seed demo catalog data:

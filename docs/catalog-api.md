@@ -4,6 +4,31 @@
 
 http://localhost:5000/api
 
+## Authentication
+
+### Register a Customer
+
+POST /auth/register
+
+Request body:
+
+```json
+{
+  "name": "Demo Customer",
+  "email": "customer@example.com",
+  "password": "a-strong-password"
+}
+```
+
+Public registration always creates a `customer`; a submitted `role` is ignored. Successful registration returns the user, an expiring bearer token, and its expiry timestamp.
+
+### Sign In and Sign Out
+
+- `POST /auth/login` accepts `email` and `password`, then returns an expiring bearer token.
+- `POST /auth/logout` requires `Authorization: Bearer <token>` and revokes that session.
+- Protected endpoints return `401` when the token is absent, invalid, expired, or revoked.
+- Administrator endpoints return `403` to authenticated non-administrators.
+
 ## 1. List Products
 
 GET /products
