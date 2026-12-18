@@ -92,4 +92,4 @@ Pending -----> Succeeded
 - Webhook verification and idempotency test names.
 - End-to-end test result for cart → checkout → payment → confirmation.
 
-**Implementation status:** Migration `004_add_payment_idempotency_and_snapshots.sql` now extends the existing order and payment schema with description snapshots, separate payment state, payment-attempt idempotency keys, and unique provider event storage. Cart, checkout, address, payment-session, webhook, and order-status APIs remain to be implemented by the assigned owners.
+**Implementation status:** Migration `004_add_payment_idempotency_and_snapshots.sql` extends the existing order and payment schema with description snapshots, separate payment state, payment-attempt idempotency keys, and unique provider event storage. A transaction-backed order data layer now persists server-prepared order snapshots and recomputes integer totals. Cart, checkout, address, payment-session, webhook, and order-status APIs remain to be implemented by the assigned owners.
