@@ -1,0 +1,93 @@
+jest.mock('../src/config/db', () => ({
+  execute: jest.fn(),
+  getConnection: jest.fn(),
+}));
+
+const request = require('supertest');
+const pool = require('../src/config/db');
+const app = require('../src/app');
+
+function makeConnection(results = []) {
+  return {
+    beginTransaction: jest.fn().mockResolvedValue(undefined),
+    execute: jest.fn(),
+    commit: jest.fn().mockResolvedValue(undefined),
+    rollback: jest.fn().mockResolvedValue(undefined),
+    release: jest.fn(),
+    results,
+  };
+}
+
+describe('Administrator catalog API', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  test('denies a customer before opening a database transaction', async () => {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 4, name: 'Customer', email: 'c@example.com', role: 'customer' }],
+    ]);
+
+    const response = await request(app)
+      .post('/api/admin/products')
+      .set('Authorization', `Bearer ${'b'.repeat(43)}`)
+      .send({ name: 'New Product', categoryId: 1, priceMinorUnits: 1299 });
+
+    expect(response.status).toBe(403);
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+
+  test('allows an administrator to create a product and records opening stock', async () => {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
+    const connection = makeConnection();
+    connection.execute.mockResolvedValueOnce([{ insertId: 15 }]).mockResolvedValueOnce([{}]);
+    pool.getConnection.mockResolvedValueOnce(connection);
+
+    const response = await request(app)
+      .post('/api/admin/products')
+      .set('Authorization', `Bearer ${'c'.repeat(43)}`)
+      .send({ name: 'Desk Lamp', categoryId: 2, priceMinorUnits: 1299, stockQuantity: 6 });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.id).toBe(15);
+    expect(connection.execute).toHaveBeenCalledTimes(2);
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  test('rejects fractional minor-unit prices', async () => {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
+
+    const response = await request(app)
+      .post('/api/admin/products')
+      .set('Authorization', `Bearer ${'d'.repeat(43)}`)
+      .send({ name: 'Desk Lamp', categoryId: 2, priceMinorUnits: 12.5 });
+
+    expect(response.status).toBe(400);
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+
+  test('records a stock adjustment atomically with the new stock count', async () => {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
+    const connection = makeConnection();
+    connection.execute
+      .mockResolvedValueOnce([[{ stock_quantity: 4 }]])
+      .mockResolvedValueOnce([{}])
+      .mockResolvedValueOnce([{}]);
+    pool.getConnection.mockResolvedValueOnce(connection);
+
+    const response = await request(app)
+      .patch('/api/admin/products/15/stock')
+      .set('Authorization', `Bearer ${'e'.repeat(43)}`)
+      .send({ stockQuantity: 9, note: 'Restocked' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.quantityDelta).toBe(5);
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+    expect(connection.rollback).not.toHaveBeenCalled();
+  });
+});

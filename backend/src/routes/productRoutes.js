@@ -12,9 +12,7 @@ function parsePositiveInt(value, fallback, max = 1000) {
 
 router.get('/categories', async (_req, res) => {
   try {
-    const [rows] = await pool.execute(
-      'SELECT id, name, slug FROM categories ORDER BY name'
-    );
+    const [rows] = await pool.execute('SELECT id, name, slug FROM categories ORDER BY name');
     return res.json({ data: rows });
   } catch (error) {
     return res.status(500).json({ error: 'Unable to fetch categories' });
@@ -28,10 +26,14 @@ router.get('/', async (req, res) => {
   const maxPrice = req.query.maxPrice === undefined ? null : Number(req.query.maxPrice);
 
   if (!page || !limit) {
-    return res.status(400).json({ error: 'page and limit must be positive integers; limit cannot exceed 100' });
+    return res
+      .status(400)
+      .json({ error: 'page and limit must be positive integers; limit cannot exceed 100' });
   }
-  if ((req.query.minPrice !== undefined && (!Number.isFinite(minPrice) || minPrice < 0)) ||
-      (req.query.maxPrice !== undefined && (!Number.isFinite(maxPrice) || maxPrice < 0))) {
+  if (
+    (req.query.minPrice !== undefined && (!Number.isFinite(minPrice) || minPrice < 0)) ||
+    (req.query.maxPrice !== undefined && (!Number.isFinite(maxPrice) || maxPrice < 0))
+  ) {
     return res.status(400).json({ error: 'Price filters must be non-negative numbers' });
   }
   if (minPrice !== null && maxPrice !== null && minPrice > maxPrice) {
@@ -111,4 +113,3 @@ router.get('/:id', async (req, res) => {
 });
 
 module.exports = router;
-
