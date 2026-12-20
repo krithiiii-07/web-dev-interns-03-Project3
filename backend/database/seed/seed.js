@@ -61,9 +61,9 @@ async function seed() {
       const slug = categories[categoryNumber - 1][1];
       await connection.execute(
         `INSERT INTO products
-         (category_id, name, description, price, stock_quantity, reorder_threshold)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [categoryIds[slug], name, description, price, stock, threshold]
+         (category_id, name, description, price, price_minor_units, stock_quantity, reorder_threshold)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [categoryIds[slug], name, description, price, price * 100, stock, threshold]
       );
     }
 
