@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest } from './api.js';
+import CommercePanel from './CommercePanel.jsx';
+import { ShoppingBag } from 'lucide-react';
 import './App.css';
 
 const categoryImages = {
@@ -46,7 +48,7 @@ function formatPrice(value) {
   }).format(Number(value) || 0);
 }
 
-function ProductCard({ product, isAdmin, onEdit, onStockChange }) {
+function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
   const [stock, setStock] = useState(String(product.stock_quantity));
   const image = product.image_url || categoryImages[product.category_slug];
 
@@ -78,6 +80,7 @@ function ProductCard({ product, isAdmin, onEdit, onStockChange }) {
         <p>{product.description || 'A considered everyday essential.'}</p>
         <div className="product-footer">
           <span className="inventory-count">{product.stock_quantity} available</span>
+        {!isAdmin && <button className="text-action" disabled={product.stock_quantity < 1} onClick={() => onAddToCart(product.id)} type="button">Add to bag</button>}
           {isAdmin && (
             <div className="admin-card-actions">
               <button className="text-action" onClick={() => onEdit(product)} type="button">
@@ -235,6 +238,8 @@ function App() {
   const [productForm, setProductForm] = useState(null);
   const [savingProduct, setSavingProduct] = useState(false);
   const [productError, setProductError] = useState('');
+  const [commerceOpen, setCommerceOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -282,6 +287,21 @@ function App() {
     return () => controller.abort();
   }, [query, category, minPrice, maxPrice, inStock, page, refreshKey]);
 
+  useEffect(() => {
+    if (!user || user.role === 'admin') { setCartCount(0); return; }
+    apiRequest('/cart').then(r => setCartCount(r.data.totalItems || 0)).catch(() => setCartCount(0));
+  }, [user, commerceOpen]);
+
+  async function addToCart(productId) {
+    if (!user) { setAuthMode('login'); return; }
+    if (user.role === 'admin') return;
+    try {
+      await apiRequest('/cart/items', { method: 'POST', body: JSON.stringify({ productId, quantity: 1 }) });
+      const r = await apiRequest('/cart');
+      setCartCount(r.data.totalItems || 0);
+      setNotice('Added to your bag.');
+    } catch (e) { setNotice(e.message); }
+  }
   async function logout() {
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
@@ -373,6 +393,7 @@ function App() {
           <a href="#catalog">Our edit</a>
         </nav>
         <div className="header-actions">
+        {user?.role !== "admin" && <button className="account-button" type="button" onClick={() => user ? setCommerceOpen(true) : setAuthMode("login")}><ShoppingBag size={17}/> Bag ({cartCount})</button>}
           {user ? (
             <>
               {user.role === 'admin' && <span className="role-label">Admin</span>}
@@ -557,6 +578,7 @@ function App() {
                     key={product.id}
                     onEdit={showProductForm}
                     onStockChange={adjustStock}
+                    onAddToCart={addToCart}
                     product={product}
                   />
                 ))}
@@ -602,10 +624,11 @@ function App() {
           </span>
         </a>
         <span>Useful things. Considered well.</span>
-        <span>© 2026 Qveto Commerce</span>
+        <span>Â© 2026 Qveto Commerce</span>
       </footer>
 
-      {notice && (
+      {commerceOpen && <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />}
+    {notice && (
         <div className="notice" role="status">
           <Check size={16} />
           {notice}
