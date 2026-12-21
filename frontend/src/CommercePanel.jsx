@@ -15,6 +15,8 @@ export default function CommercePanel({onClose,onNotice}) {
   const [payment,setPayment] = useState(null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
+  const [couponCode,setCouponCode] = useState('');
+  const [couponPreview,setCouponPreview] = useState(null);
 
   async function loadCart() {
     const r = await apiRequest('/cart');
@@ -62,12 +64,34 @@ export default function CommercePanel({onClose,onNotice}) {
     finally { setBusy(false); }
   }
 
+  async function applyCoupon() {
+    if (!couponCode.trim()) return setError('Enter a coupon code.');
+    setBusy(true);
+    setError('');
+    try {
+      const r = await apiRequest('/store/coupons/validate',{
+        method:'POST',
+        body:JSON.stringify({
+          code:couponCode.trim().toUpperCase(),
+          subtotalMinorUnits:Math.round(total*100)
+        })
+      });
+      setCouponPreview(r.data);
+      setCouponCode(r.data.code);
+    } catch(e) {
+      setCouponPreview(null);
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function checkout() {
     if (!selected) return setError('Please add or select a delivery address.');
     setBusy(true);
     setError('');
     try {
-      const r = await apiRequest('/orders/checkout',{method:'POST',body:JSON.stringify({shippingAddressId:Number(selected)})});
+      const r = await apiRequest('/orders/checkout',{method:'POST',body:JSON.stringify({shippingAddressId:Number(selected),couponCode:couponCode.trim().toUpperCase() || undefined})});
       setOrder(r.data);
       setStage('payment');
       await startPayment(r.data.orderId);
@@ -146,6 +170,28 @@ export default function CommercePanel({onClose,onNotice}) {
           {addresses.map(a=><label className="commerce-address" key={a.id}><input type="radio" name="delivery" checked={selected===String(a.id)} onChange={()=>setSelected(String(a.id))}/><span><strong>{a.recipient_name}</strong><br/>{a.address_line_1}, {a.city}, {a.state_region} - {a.postal_code}<br/>{a.phone}</span></label>)}
           {!addresses.length && <p>No saved delivery addresses yet.</p>}
         </div>
+        <div className="commerce-address-form">
+          <h3>Have a coupon?</h3>
+          <div className="commerce-form-grid">
+            <input
+              placeholder="Enter coupon code"
+              value={couponCode}
+              disabled={busy}
+              onChange={e=>{
+                setCouponCode(e.target.value.toUpperCase());
+                setCouponPreview(null);
+              }}
+            />
+            <button className="text-action" type="button" disabled={busy} onClick={applyCoupon}>
+              {busy ? 'Checking...' : 'Apply coupon'}
+            </button>
+          </div>
+          {couponPreview && <>
+            <p>Discount: <strong>{money(couponPreview.discountMinorUnits/100)}</strong></p>
+            <p>Estimated total: <strong>{money(couponPreview.totalMinorUnits/100)}</strong></p>
+          </>}
+        </div>
+
         <form className="commerce-address-form" onSubmit={saveAddress}>
           <h3>Add a delivery address</h3>
           <div className="commerce-form-grid">
@@ -181,3 +227,4 @@ export default function CommercePanel({onClose,onNotice}) {
     </section>
   </div>;
 }
+

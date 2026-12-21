@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const productRoutes = require('./routes/productRoutes');
@@ -8,6 +8,7 @@ const cartRoutes = require('./routes/cartRoutes');
 const addressRoutes = require('./routes/addressRoutes');
 const orderRoutes = require('./routes/orderRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
+const storeFeaturesRoutes = require('./routes/storeFeaturesRoutes');
 
 const app = express();
 app.use(helmet());
@@ -21,5 +22,7 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/addresses', addressRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/store', storeFeaturesRoutes);
 
 module.exports = app;
+
