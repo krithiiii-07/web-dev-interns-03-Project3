@@ -9,11 +9,16 @@ router.post('/checkout', async (req, res) => {
   const shippingAddressId = Number(req.body?.shippingAddressId);
   const billingAddressId = req.body?.billingAddressId == null
     ? null : Number(req.body.billingAddressId);
+  const couponCode = String(req.body?.couponCode || '').trim().toUpperCase();
 
   if (!Number.isSafeInteger(shippingAddressId) || shippingAddressId < 1 ||
       (billingAddressId !== null &&
        (!Number.isSafeInteger(billingAddressId) || billingAddressId < 1))) {
     return res.status(400).json({ error: 'Valid address IDs are required' });
+  }
+
+  if (couponCode.length > 64) {
+    return res.status(400).json({ error: 'Invalid coupon code' });
   }
 
   let connection;
@@ -78,6 +83,57 @@ router.post('/checkout', async (req, res) => {
       }
     }
 
+    // Revalidate the coupon using the database subtotal inside this transaction.
+    let coupon = null;
+    let discount = 0;
+
+    if (couponCode) {
+      const [coupons] = await connection.execute(
+        'SELECT * FROM coupons WHERE code = ? AND is_active = TRUE FOR UPDATE',
+        [couponCode]
+      );
+
+      if (!coupons.length) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Coupon not found or inactive' });
+      }
+
+      coupon = coupons[0];
+
+      if (coupon.expires_at && new Date(coupon.expires_at) <= new Date()) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Coupon has expired' });
+      }
+
+      if (subtotal < Number(coupon.minimum_order_minor_units)) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Minimum order amount not reached' });
+      }
+
+      if (coupon.usage_limit !== null &&
+          Number(coupon.usage_count) >= Number(coupon.usage_limit)) {
+        await connection.rollback();
+        return res.status(400).json({ error: 'Coupon usage limit reached' });
+      }
+
+      if (coupon.per_user_limit !== null) {
+        const [used] = await connection.execute(
+          'SELECT COUNT(*) AS total FROM coupon_redemptions WHERE coupon_id = ? AND user_id = ?',
+          [coupon.id, req.user.id]
+        );
+
+        if (Number(used[0].total) >= Number(coupon.per_user_limit)) {
+          await connection.rollback();
+          return res.status(400).json({ error: 'You have reached this coupon usage limit' });
+        }
+      }
+
+      discount = coupon.discount_type === 'percentage'
+        ? Math.floor(subtotal * Number(coupon.discount_value) / 100)
+        : Math.min(subtotal, Number(coupon.discount_value));
+    }
+
+    const total = subtotal - discount;
     const orderNumber = 'ORD-' + require('crypto').randomUUID()
       .replaceAll('-', '').toUpperCase();
 
@@ -87,9 +143,9 @@ router.post('/checkout', async (req, res) => {
         status, payment_status, currency, subtotal_minor_units,
         discount_minor_units, tax_minor_units, shipping_minor_units,
         total_minor_units)
-       VALUES (?, ?, ?, ?, 'pending', 'unpaid', 'INR', ?, 0, 0, 0, ?)`,
+       VALUES (?, ?, ?, ?, 'pending', 'unpaid', 'INR', ?, ?, 0, 0, ?)`,
       [orderNumber, req.user.id, shippingAddressId,
-       billingAddressId, subtotal, subtotal]
+       billingAddressId, subtotal, discount, total]
     );
 
     for (const item of items) {
@@ -99,8 +155,7 @@ router.post('/checkout', async (req, res) => {
           quantity, unit_price_minor_units)
          VALUES (?, ?, ?, ?, ?, ?)`,
         [order.insertId, item.product_id, item.name,
-         item.description || null, item.quantity,
-         item.price_minor_units]
+         item.description || null, item.quantity, item.price_minor_units]
       );
 
       await connection.execute(
@@ -116,6 +171,20 @@ router.post('/checkout', async (req, res) => {
           quantity_delta, note)
          VALUES (?, ?, ?, 'sale', ?, 'Customer checkout')`,
         [item.product_id, req.user.id, order.insertId, -item.quantity]
+      );
+    }
+
+    if (coupon) {
+      await connection.execute(
+        `INSERT INTO coupon_redemptions
+         (coupon_id, user_id, order_id, discount_minor_units)
+         VALUES (?, ?, ?, ?)`,
+        [coupon.id, req.user.id, order.insertId, discount]
+      );
+
+      await connection.execute(
+        'UPDATE coupons SET usage_count = usage_count + 1 WHERE id = ?',
+        [coupon.id]
       );
     }
 
@@ -135,7 +204,9 @@ router.post('/checkout', async (req, res) => {
         paymentStatus: 'unpaid',
         currency: 'INR',
         subtotalMinorUnits: subtotal,
-        totalMinorUnits: subtotal
+        discountMinorUnits: discount,
+        totalMinorUnits: total,
+        couponCode: coupon?.code || null
       }
     });
   } catch (error) {
@@ -146,6 +217,7 @@ router.post('/checkout', async (req, res) => {
     if (connection) connection.release();
   }
 });
+
 
 router.get('/', async (req, res) => {
   try {
@@ -190,3 +262,4 @@ router.get('/:id', async (req, res) => {
 });
 
 module.exports = router;
+
