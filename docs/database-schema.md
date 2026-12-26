@@ -6,12 +6,17 @@ The commerce schema is implemented in `backend/database/migrations/`. Apply the 
 2. `002_create_commerce_tables.sql`
 3. `003_create_auth_sessions.sql`
 4. `004_add_payment_idempotency_and_snapshots.sql`
+5. `005_add_product_active_status.sql`
+6. `006_week3_store_features.sql`
+7. `007_week3_inventory_order_engine.sql`
 
 Migration `002` extends the catalog schema. It backfills `products.price_minor_units` from the existing `price` column, copies existing product images into `product_images`, and records positive current stock as opening inventory movements. Apply it once to a database that has already run migration `001`.
 
 Migration `003` adds server-side auth sessions. Only a SHA-256 hash of each random bearer token is stored; sessions expire and can be individually revoked at logout.
 
 Migration `004` adds a payment state separate from fulfillment state, description snapshots on order items, payment-attempt idempotency keys, and a payment-event ledger with a unique provider/event ID. The event ledger stores a payload hash, not the raw provider payload.
+
+Migration `005` adds product activation. Migration `006` adds store coupon, review, and shipment tracking tables. Migration `007` adds product SKUs, expiring stock reservations, order activity, low-stock alert state, shipment fields, and an audited refund lifecycle. Existing `inventory_movements` and `reorder_threshold` fields are reused.
 
 ## Entity Relationship Diagram
 
@@ -44,6 +49,7 @@ erDiagram
     }
     products {
         int id PK
+        string sku UK
         int category_id FK
         string name
         decimal price
@@ -74,6 +80,8 @@ erDiagram
         int billing_address_id FK
         string status
         string payment_status
+        string tracking_number
+        string carrier
         bigint total_minor_units
         string currency
     }
@@ -93,6 +101,29 @@ erDiagram
         int order_id FK
         string movement_type
         int quantity_delta
+    }
+    stock_reservations {
+        bigint id PK
+        int order_id FK
+        int product_id FK
+        int quantity
+        string status
+        datetime expires_at
+    }
+    order_activity {
+        bigint id PK
+        int order_id FK
+        int actor_user_id FK
+        string event_type
+        string from_status
+        string to_status
+        datetime created_at
+    }
+    low_stock_alerts {
+        int product_id PK, FK
+        int stock_quantity
+        int reorder_threshold
+        boolean is_active
     }
     payment_attempts {
         int id PK
@@ -160,6 +191,11 @@ erDiagram
     products ||--o{ inventory_movements : tracks
     users o|--o{ inventory_movements : records
     orders o|--o{ inventory_movements : causes
+    orders ||--o{ stock_reservations : reserves
+    products ||--o{ stock_reservations : reserved_for
+    orders ||--o{ order_activity : records
+    users o|--o{ order_activity : performs
+    products ||--o| low_stock_alerts : alerts
     orders ||--o{ payment_attempts : has
     payment_attempts ||--o{ refunds : may_receive
     payment_attempts ||--o{ payment_events : receives
@@ -180,6 +216,10 @@ erDiagram
 - Fixed coupon `discount_value` is in minor units. Percentage discounts are stored in basis points, where `10000` represents 100%; `maximum_discount_minor_units` caps the resulting discount.
 - `order_items` keeps the product name and unit-price snapshots so order history remains meaningful if a product changes. Its `product_id` can be null if the product is removed.
 - `inventory_movements.quantity_delta` is positive for stock added and negative for stock removed. `products.stock_quantity` remains the current stock count.
+- `stock_reservations` hold quantities until payment, cancellation, or expiry. Only unexpired `reserved` rows reduce available stock; verified payment captures them and decrements on-hand inventory.
+- Product rows are the stock-keeping units for this project. `sku` is an optional unique merchant identifier; `reorder_threshold` is the per-SKU alert threshold.
+- `order_activity` records lifecycle events with actor, transition, reason, and timestamp. Low-stock alerts remain active until inventory recovers above threshold.
+- Refund status follows `requested → approved → processing → refunded`; `rejected`, `failed`, and `cancelled` are terminal outcomes.
 - A user's addresses are referenced separately for shipping and billing. `billing_address_id` is optional; the shipping address is required.
 - Public registration always creates a customer account. Administrator access is provisioned out of band and checked by backend authorization middleware.
 - Session tokens are random, expiring bearer credentials. The database stores token hashes and logout revokes the active token.
