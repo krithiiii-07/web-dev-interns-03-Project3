@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from './api.js';
 import CommercePanel from './CommercePanel.jsx';
+import AdminDashboard from './AdminDashboard.jsx';
 import { ShoppingBag } from 'lucide-react';
 import './App.css';
 
@@ -258,6 +259,7 @@ function App() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [productError, setProductError] = useState('');
   const [commerceOpen, setCommerceOpen] = useState(false);
+  const [adminDashboardOpen, setAdminDashboardOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
@@ -438,7 +440,15 @@ function App() {
           )}
           {user ? (
             <>
-              {user.role === 'admin' && <span className="role-label">Admin</span>}
+              {user.role === 'admin' && (
+                <button
+                  className="account-button admin-dashboard-trigger"
+                  onClick={() => setAdminDashboardOpen(true)}
+                  type="button"
+                >
+                  <SlidersHorizontal size={16} /> <span>Operations</span>
+                </button>
+              )}
               <span className="user-name">
                 <CircleUserRound size={17} />
                 {user.name}
@@ -671,6 +681,9 @@ function App() {
 
       {commerceOpen && (
         <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />
+      )}
+      {adminDashboardOpen && user?.role === 'admin' && (
+        <AdminDashboard onClose={() => setAdminDashboardOpen(false)} onNotice={setNotice} />
       )}
       {notice && (
         <div className="notice" role="status">
