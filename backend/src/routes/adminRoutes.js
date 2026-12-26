@@ -140,6 +140,9 @@ router.post('/products', async (req, res) => {
     return res.status(201).json({ data: { id: result.insertId, ...values } });
   } catch (error) {
     if (connection) await connection.rollback();
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'SKU is already assigned to another product' });
+    }
     if (error.code === 'ER_NO_REFERENCED_ROW_2') {
       return res.status(400).json({ error: 'categoryId does not identify an existing category' });
     }
@@ -192,6 +195,9 @@ router.patch('/products/:id', async (req, res) => {
     ]);
     return res.json({ data: { id, ...values } });
   } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'SKU is already assigned to another product' });
+    }
     if (error.code === 'ER_NO_REFERENCED_ROW_2') {
       return res.status(400).json({ error: 'categoryId does not identify an existing category' });
     }

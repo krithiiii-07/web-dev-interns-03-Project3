@@ -20,8 +20,9 @@ async function syncLowStockAlert(connection, product) {
 
   await connection.execute(
     `UPDATE low_stock_alerts
-     SET stock_quantity = ?, reorder_threshold = ?, is_active = FALSE,
-         resolved_at = IF(is_active = TRUE, CURRENT_TIMESTAMP, resolved_at)
+     SET stock_quantity = ?, reorder_threshold = ?,
+       resolved_at = IF(is_active = TRUE, CURRENT_TIMESTAMP, resolved_at),
+       is_active = FALSE
      WHERE product_id = ?`,
     [product.stock_quantity, product.reorder_threshold, product.id]
   );
@@ -29,13 +30,14 @@ async function syncLowStockAlert(connection, product) {
 
 async function getReservedQuantity(connection, productId) {
   const [rows] = await connection.execute(
-    `SELECT COALESCE(SUM(quantity), 0) AS reserved_quantity
+    `SELECT quantity
      FROM stock_reservations
      WHERE product_id = ? AND status = 'reserved'
-       AND expires_at > CURRENT_TIMESTAMP`,
+       AND expires_at > CURRENT_TIMESTAMP
+     FOR UPDATE`,
     [productId]
   );
-  return Number(rows[0]?.reserved_quantity || 0);
+  return rows.reduce((total, row) => total + Number(row.quantity), 0);
 }
 
 async function adjustInventory({ productId, actorUserId, action, quantity, reason }) {

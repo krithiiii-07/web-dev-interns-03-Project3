@@ -72,6 +72,24 @@ describe('Administrator catalog API', () => {
     expect(pool.getConnection).not.toHaveBeenCalled();
   });
 
+  test('returns a conflict for a duplicate SKU', async () => {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
+    const connection = makeConnection();
+    connection.execute.mockRejectedValueOnce({ code: 'ER_DUP_ENTRY' });
+    pool.getConnection.mockResolvedValueOnce(connection);
+
+    const response = await request(app)
+      .post('/api/admin/products')
+      .set('Authorization', `Bearer ${'h'.repeat(43)}`)
+      .send({ name: 'Desk Lamp', sku: 'LAMP-01', categoryId: 2, priceMinorUnits: 1299 });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/SKU is already assigned/);
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+  });
+
   test('records a stock adjustment atomically with the new stock count', async () => {
     pool.execute.mockResolvedValueOnce([
       [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],

@@ -1,10 +1,7 @@
 const express = require('express');
 const pool = require('../config/db');
 const { authorize, requireAuth } = require('../middleware/auth');
-const {
-  adjustInventory,
-  syncLowStockAlert,
-} = require('../services/inventoryService');
+const { adjustInventory, syncLowStockAlert } = require('../services/inventoryService');
 
 const router = express.Router();
 router.use(requireAuth, authorize('admin'));
@@ -39,6 +36,26 @@ router.get('/', async (_req, res) => {
 
 router.get('/alerts', async (_req, res) => {
   try {
+    await pool.execute(
+      `INSERT INTO low_stock_alerts
+       (product_id, stock_quantity, reorder_threshold, is_active, detected_at)
+       SELECT id, stock_quantity, reorder_threshold, TRUE, CURRENT_TIMESTAMP
+       FROM products WHERE is_active = TRUE AND stock_quantity <= reorder_threshold
+       ON DUPLICATE KEY UPDATE
+         detected_at = IF(is_active = FALSE, CURRENT_TIMESTAMP, detected_at),
+         stock_quantity = VALUES(stock_quantity),
+         reorder_threshold = VALUES(reorder_threshold),
+         is_active = TRUE, resolved_at = NULL`
+    );
+    await pool.execute(
+      `UPDATE low_stock_alerts a JOIN products p ON p.id = a.product_id
+       SET a.stock_quantity = p.stock_quantity,
+           a.reorder_threshold = p.reorder_threshold,
+           a.resolved_at = IF(a.is_active = TRUE, CURRENT_TIMESTAMP, a.resolved_at),
+           a.is_active = FALSE
+       WHERE a.is_active = TRUE
+         AND (p.is_active = FALSE OR p.stock_quantity > p.reorder_threshold)`
+    );
     const [rows] = await pool.execute(
       `SELECT a.product_id, p.sku, p.name, a.stock_quantity,
               a.reorder_threshold, a.detected_at

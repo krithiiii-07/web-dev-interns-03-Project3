@@ -33,6 +33,26 @@ describe('Administrator inventory API', () => {
     expect(pool.execute).toHaveBeenCalledTimes(1);
   });
 
+  test('refreshes alerts for existing low-stock active products before listing them', async () => {
+    pool.execute
+      .mockResolvedValueOnce([[{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }]])
+      .mockResolvedValueOnce([{}])
+      .mockResolvedValueOnce([{}])
+      .mockResolvedValueOnce([
+        [{ product_id: 12, sku: 'MUG-12', name: 'Mug', stock_quantity: 2, reorder_threshold: 5 }],
+      ]);
+
+    const response = await request(app)
+      .get('/api/admin/inventory/alerts')
+      .set('Authorization', `Bearer ${'g'.repeat(43)}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toHaveLength(1);
+    expect(pool.execute.mock.calls[1][0]).toContain('INSERT INTO low_stock_alerts');
+    expect(pool.execute.mock.calls[1][0]).toContain('stock_quantity <= reorder_threshold');
+    expect(pool.execute.mock.calls[2][0]).toContain('UPDATE low_stock_alerts');
+  });
+
   test('requires a reason and valid action for stock adjustments', async () => {
     pool.execute.mockResolvedValueOnce([
       [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
@@ -102,7 +122,7 @@ describe('Administrator inventory API', () => {
           },
         ],
       ])
-      .mockResolvedValueOnce([[{ reserved_quantity: 2 }]]);
+      .mockResolvedValueOnce([[{ quantity: 2 }]]);
     pool.getConnection.mockResolvedValueOnce(connection);
 
     const response = await request(app)
