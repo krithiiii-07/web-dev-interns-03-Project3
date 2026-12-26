@@ -44,3 +44,7 @@ Every reservation, payment-driven stock change, inventory adjustment, fulfillmen
 The product row is locked with `SELECT ... FOR UPDATE` before stock availability and active reservations are checked. This serializes checkouts competing for the last unit. All order, reservation, inventory movement, payment, refund, and activity changes that belong together use one database transaction.
 
 Tests cover parallel last-unit reservations, reservation release, stock adjustment audit entries, admin authorization, fulfillment/refund transition rejection, and cancellation eligibility. Migration execution against MySQL is still required as an environment-level integration check.
+
+## Implementation Progress
+
+The protected inventory list, movement history, low-stock alert list, threshold update, and add/remove/correct adjustment endpoints are implemented. Adjustments require a reason, lock the product row, honor active reservations, write a movement, and synchronize the alert in one transaction. Product create/edit supports optional unique SKUs. Checkout reservations, payment capture/release, admin fulfillment, cancellation, refunds, and the admin dashboard remain in progress.

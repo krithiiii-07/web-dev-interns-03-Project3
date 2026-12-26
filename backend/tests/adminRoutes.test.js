@@ -40,7 +40,10 @@ describe('Administrator catalog API', () => {
       [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
     ]);
     const connection = makeConnection();
-    connection.execute.mockResolvedValueOnce([{ insertId: 15 }]).mockResolvedValueOnce([{}]);
+    connection.execute
+      .mockResolvedValueOnce([{ insertId: 15 }])
+      .mockResolvedValueOnce([{}])
+      .mockResolvedValueOnce([{}]);
     pool.getConnection.mockResolvedValueOnce(connection);
 
     const response = await request(app)
@@ -50,7 +53,7 @@ describe('Administrator catalog API', () => {
 
     expect(response.status).toBe(201);
     expect(response.body.data.id).toBe(15);
-    expect(connection.execute).toHaveBeenCalledTimes(2);
+    expect(connection.execute).toHaveBeenCalledTimes(3);
     expect(connection.commit).toHaveBeenCalledTimes(1);
     expect(connection.release).toHaveBeenCalledTimes(1);
   });
@@ -75,7 +78,20 @@ describe('Administrator catalog API', () => {
     ]);
     const connection = makeConnection();
     connection.execute
-      .mockResolvedValueOnce([[{ stock_quantity: 4 }]])
+      .mockResolvedValueOnce([
+        [
+          {
+            id: 15,
+            sku: 'LAMP-15',
+            name: 'Lamp',
+            stock_quantity: 4,
+            reorder_threshold: 5,
+            is_active: 1,
+          },
+        ],
+      ])
+      .mockResolvedValueOnce([[{ reserved_quantity: 1 }]])
+      .mockResolvedValueOnce([{}])
       .mockResolvedValueOnce([{}])
       .mockResolvedValueOnce([{}]);
     pool.getConnection.mockResolvedValueOnce(connection);
@@ -89,5 +105,19 @@ describe('Administrator catalog API', () => {
     expect(response.body.data.quantityDelta).toBe(5);
     expect(connection.commit).toHaveBeenCalledTimes(1);
     expect(connection.rollback).not.toHaveBeenCalled();
+  });
+
+  test('rejects legacy stock corrections without a reason', async () => {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'a@example.com', role: 'admin' }],
+    ]);
+
+    const response = await request(app)
+      .patch('/api/admin/products/15/stock')
+      .set('Authorization', `Bearer ${'f'.repeat(43)}`)
+      .send({ stockQuantity: 9 });
+
+    expect(response.status).toBe(400);
+    expect(pool.getConnection).not.toHaveBeenCalled();
   });
 });

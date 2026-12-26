@@ -1,6 +1,7 @@
 const express = require('express');
 const pool = require('../config/db');
 const { authorize, requireAuth } = require('../middleware/auth');
+const { adjustInventory, syncLowStockAlert } = require('../services/inventoryService');
 
 const router = express.Router();
 router.use(requireAuth, authorize('admin'));
@@ -19,6 +20,17 @@ function validateProduct(body, partial = false) {
       return { error: 'name must be a non-empty string of at most 180 characters' };
     }
     values.name = body.name.trim();
+  }
+  if (has('sku')) {
+    if (
+      body.sku !== null &&
+      (typeof body.sku !== 'string' || !body.sku.trim() || body.sku.trim().length > 64)
+    ) {
+      return { error: 'sku must be a non-empty string of at most 64 characters or null' };
+    }
+    values.sku = body.sku === null ? null : body.sku.trim().toUpperCase();
+  } else if (!partial) {
+    values.sku = null;
   }
   if (!partial || has('categoryId')) {
     if (!Number.isSafeInteger(body.categoryId) || body.categoryId < 1) {
@@ -96,9 +108,10 @@ router.post('/products', async (req, res) => {
     await connection.beginTransaction();
     const [result] = await connection.execute(
       `INSERT INTO products
-       (category_id, name, description, price, price_minor_units, image_url, stock_quantity, reorder_threshold)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (sku, category_id, name, description, price, price_minor_units, image_url, stock_quantity, reorder_threshold)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
+        values.sku,
         values.categoryId,
         values.name,
         values.description,
@@ -117,6 +130,12 @@ router.post('/products', async (req, res) => {
         [result.insertId, req.user.id, values.stockQuantity]
       );
     }
+    await syncLowStockAlert(connection, {
+      id: result.insertId,
+      is_active: true,
+      stock_quantity: values.stockQuantity,
+      reorder_threshold: values.reorderThreshold,
+    });
     await connection.commit();
     return res.status(201).json({ data: { id: result.insertId, ...values } });
   } catch (error) {
@@ -133,6 +152,11 @@ router.post('/products', async (req, res) => {
 router.patch('/products/:id', async (req, res) => {
   const id = parseId(req.params.id);
   if (!id) return res.status(400).json({ error: 'Product id must be a positive integer' });
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'reorderThreshold')) {
+    return res
+      .status(400)
+      .json({ error: 'Use the inventory threshold endpoint to update reorderThreshold' });
+  }
   const validation = validateProduct(req.body || {}, true);
   if (validation.error) return res.status(400).json({ error: validation.error });
   const { values } = validation;
@@ -142,11 +166,11 @@ router.patch('/products/:id', async (req, res) => {
   const updates = [];
   const parameters = [];
   const mappings = {
+    sku: 'sku',
     name: 'name',
     categoryId: 'category_id',
     description: 'description',
     imageUrl: 'image_url',
-    reorderThreshold: 'reorder_threshold',
   };
   for (const [key, column] of Object.entries(mappings)) {
     if (Object.prototype.hasOwnProperty.call(values, key)) {
@@ -182,45 +206,22 @@ router.patch('/products/:id/stock', async (req, res) => {
   if (!Number.isSafeInteger(stockQuantity) || stockQuantity < 0 || stockQuantity > 2147483647) {
     return res.status(400).json({ error: 'stockQuantity must be a non-negative integer' });
   }
-  if (note !== undefined && (typeof note !== 'string' || note.length > 500)) {
-    return res.status(400).json({ error: 'note must be a string of at most 500 characters' });
+  if (typeof note !== 'string' || !note.trim() || note.trim().length > 500) {
+    return res.status(400).json({ error: 'A reason of 1-500 characters is required' });
   }
 
-  let connection;
   try {
-    connection = await pool.getConnection();
-    await connection.beginTransaction();
-    const [rows] = await connection.execute(
-      'SELECT stock_quantity FROM products WHERE id = ? FOR UPDATE',
-      [id]
-    );
-    if (!rows.length) {
-      await connection.rollback();
-      return res.status(404).json({ error: 'Product not found' });
-    }
-
-    const quantityDelta = stockQuantity - rows[0].stock_quantity;
-    if (!quantityDelta) {
-      await connection.rollback();
-      return res.status(400).json({ error: 'stockQuantity is unchanged' });
-    }
-    await connection.execute('UPDATE products SET stock_quantity = ? WHERE id = ?', [
-      stockQuantity,
-      id,
-    ]);
-    await connection.execute(
-      `INSERT INTO inventory_movements
-       (product_id, actor_user_id, movement_type, quantity_delta, note)
-       VALUES (?, ?, 'adjustment', ?, ?)`,
-      [id, req.user.id, quantityDelta, note || null]
-    );
-    await connection.commit();
-    return res.json({ data: { productId: id, stockQuantity, quantityDelta } });
+    const result = await adjustInventory({
+      productId: id,
+      actorUserId: req.user.id,
+      action: 'correct',
+      quantity: stockQuantity,
+      reason: note.trim(),
+    });
+    if (result.error) return res.status(result.status).json({ error: result.error });
+    return res.json({ data: result.data });
   } catch (_error) {
-    if (connection) await connection.rollback();
     return res.status(500).json({ error: 'Unable to update stock' });
-  } finally {
-    if (connection) connection.release();
   }
 });
 

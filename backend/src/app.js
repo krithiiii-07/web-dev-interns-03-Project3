@@ -4,6 +4,7 @@ const helmet = require('helmet');
 const productRoutes = require('./routes/productRoutes');
 const authRoutes = require('./routes/authRoutes');
 const adminRoutes = require('./routes/adminRoutes');
+const adminInventoryRoutes = require('./routes/adminInventoryRoutes');
 const cartRoutes = require('./routes/cartRoutes');
 const addressRoutes = require('./routes/addressRoutes');
 const orderRoutes = require('./routes/orderRoutes');
@@ -17,6 +18,7 @@ app.use(express.json());
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/admin/inventory', adminInventoryRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/addresses', addressRoutes);
@@ -25,4 +27,3 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/store', storeFeaturesRoutes);
 
 module.exports = app;
-

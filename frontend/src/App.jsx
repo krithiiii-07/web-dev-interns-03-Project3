@@ -33,6 +33,7 @@ const categoryImages = {
 
 const initialProduct = {
   name: '',
+  sku: '',
   categoryId: '',
   description: '',
   imageUrl: '',
@@ -50,11 +51,12 @@ function formatPrice(value) {
 
 function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
   const [stock, setStock] = useState(String(product.stock_quantity));
+  const [reason, setReason] = useState('');
   const image = product.image_url || categoryImages[product.category_slug];
 
   async function submitStock(event) {
     event.preventDefault();
-    await onStockChange(product.id, Number(stock));
+    await onStockChange(product.id, Number(stock), reason);
   }
 
   return (
@@ -80,7 +82,16 @@ function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
         <p>{product.description || 'A considered everyday essential.'}</p>
         <div className="product-footer">
           <span className="inventory-count">{product.stock_quantity} available</span>
-        {!isAdmin && <button className="text-action" disabled={product.stock_quantity < 1} onClick={() => onAddToCart(product.id)} type="button">Add to bag</button>}
+          {!isAdmin && (
+            <button
+              className="text-action"
+              disabled={product.stock_quantity < 1}
+              onClick={() => onAddToCart(product.id)}
+              type="button"
+            >
+              Add to bag
+            </button>
+          )}
           {isAdmin && (
             <div className="admin-card-actions">
               <button className="text-action" onClick={() => onEdit(product)} type="button">
@@ -99,6 +110,14 @@ function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
                     onChange={(event) => setStock(event.target.value)}
                     type="number"
                     value={stock}
+                  />
+                  <label htmlFor={`stock-reason-${product.id}`}>Reason</label>
+                  <input
+                    id={`stock-reason-${product.id}`}
+                    maxLength="500"
+                    onChange={(event) => setReason(event.target.value)}
+                    required
+                    value={reason}
                   />
                   <button className="small-submit" type="submit">
                     Save
@@ -288,19 +307,32 @@ function App() {
   }, [query, category, minPrice, maxPrice, inStock, page, refreshKey]);
 
   useEffect(() => {
-    if (!user || user.role === 'admin') { setCartCount(0); return; }
-    apiRequest('/cart').then(r => setCartCount(r.data.totalItems || 0)).catch(() => setCartCount(0));
+    if (!user || user.role === 'admin') {
+      setCartCount(0);
+      return;
+    }
+    apiRequest('/cart')
+      .then((r) => setCartCount(r.data.totalItems || 0))
+      .catch(() => setCartCount(0));
   }, [user, commerceOpen]);
 
   async function addToCart(productId) {
-    if (!user) { setAuthMode('login'); return; }
+    if (!user) {
+      setAuthMode('login');
+      return;
+    }
     if (user.role === 'admin') return;
     try {
-      await apiRequest('/cart/items', { method: 'POST', body: JSON.stringify({ productId, quantity: 1 }) });
+      await apiRequest('/cart/items', {
+        method: 'POST',
+        body: JSON.stringify({ productId, quantity: 1 }),
+      });
       const r = await apiRequest('/cart');
       setCartCount(r.data.totalItems || 0);
       setNotice('Added to your bag.');
-    } catch (e) { setNotice(e.message); }
+    } catch (e) {
+      setNotice(e.message);
+    }
   }
   async function logout() {
     try {
@@ -319,6 +351,7 @@ function App() {
         ? {
             id: product.id,
             name: product.name,
+            sku: product.sku || '',
             categoryId: String(product.category_id),
             description: product.description || '',
             imageUrl: product.image_url || '',
@@ -336,6 +369,7 @@ function App() {
     const values = new FormData(event.currentTarget);
     const body = {
       name: String(values.get('name')).trim(),
+      sku: String(values.get('sku')).trim() || null,
       categoryId: Number(values.get('categoryId')),
       description: String(values.get('description')).trim() || null,
       imageUrl: String(values.get('imageUrl')).trim() || null,
@@ -358,11 +392,11 @@ function App() {
     }
   }
 
-  async function adjustStock(productId, stockQuantity) {
+  async function adjustStock(productId, stockQuantity, note) {
     try {
       await apiRequest(`/admin/products/${productId}/stock`, {
         method: 'PATCH',
-        body: JSON.stringify({ stockQuantity }),
+        body: JSON.stringify({ stockQuantity, note }),
       });
       setNotice('Inventory updated.');
       setRefreshKey((value) => value + 1);
@@ -393,7 +427,15 @@ function App() {
           <a href="#catalog">Our edit</a>
         </nav>
         <div className="header-actions">
-        {user?.role !== "admin" && <button className="account-button" type="button" onClick={() => user ? setCommerceOpen(true) : setAuthMode("login")}><ShoppingBag size={17}/> Bag ({cartCount})</button>}
+          {user?.role !== 'admin' && (
+            <button
+              className="account-button"
+              type="button"
+              onClick={() => (user ? setCommerceOpen(true) : setAuthMode('login'))}
+            >
+              <ShoppingBag size={17} /> Bag ({cartCount})
+            </button>
+          )}
           {user ? (
             <>
               {user.role === 'admin' && <span className="role-label">Admin</span>}
@@ -627,8 +669,10 @@ function App() {
         <span>Â© 2026 Qveto Commerce</span>
       </footer>
 
-      {commerceOpen && <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />}
-    {notice && (
+      {commerceOpen && (
+        <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />
+      )}
+      {notice && (
         <div className="notice" role="status">
           <Check size={16} />
           {notice}
@@ -675,6 +719,10 @@ function App() {
               </button>
             </div>
             <form className="product-form" onSubmit={saveProduct}>
+              <label>
+                SKU
+                <input defaultValue={productForm.sku} maxLength="64" name="sku" />
+              </label>
               <label>
                 Product name
                 <input defaultValue={productForm.name} maxLength="180" name="name" required />
