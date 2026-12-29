@@ -18,6 +18,7 @@ import CommercePanel from './CommercePanel.jsx';
 import ProductReviews from './ProductReviews.jsx';
 import OrderHistory from './OrderHistory.jsx';
 import AdminReviews from './AdminReviews.jsx';
+import AdminOperations from './AdminOperations.jsx';
 import { ShoppingBag } from 'lucide-react';
 import './App.css';
 
@@ -245,6 +246,7 @@ function App() {
   const [commerceOpen, setCommerceOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [adminReviewsOpen, setAdminReviewsOpen] = useState(false);
+  const [adminOperationsOpen, setAdminOperationsOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
@@ -402,7 +404,7 @@ function App() {
         {user?.role !== "admin" && <button className="account-button" type="button" onClick={() => user ? setCommerceOpen(true) : setAuthMode("login")}><ShoppingBag size={17}/> Bag ({cartCount})</button>}
           {user ? (
             <>
-              {user.role === 'admin' && <><span className="role-label">Admin</span><button className="account-button" onClick={() => setAdminReviewsOpen(true)} type="button">Review Moderation</button></>}
+              {user.role === 'admin' && <><span className="role-label">Admin</span><button className="account-button" onClick={() => setAdminOperationsOpen(true)} type="button">Orders & Inventory</button><button className="account-button" onClick={() => setAdminReviewsOpen(true)} type="button">Review Moderation</button></>}
               <span className="user-name">
                 <CircleUserRound size={17} />
                 {user.name}
@@ -635,7 +637,7 @@ function App() {
       </footer>
 
       {ordersOpen && <OrderHistory onClose={() => setOrdersOpen(false)} />}
-      {adminReviewsOpen && <AdminReviews onClose={() => setAdminReviewsOpen(false)} onNotice={setNotice} />}
+      {adminReviewsOpen && <AdminReviews onClose={() => setAdminReviewsOpen(false)} onNotice={setNotice} />}`r`n      {adminOperationsOpen && <AdminOperations onClose={() => setAdminOperationsOpen(false)} onNotice={setNotice} />}
       {commerceOpen && <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />}
     {notice && (
         <div className="notice" role="status">
@@ -757,6 +759,7 @@ function App() {
 }
 
 export default App;
+
 
 
 
