@@ -1,4 +1,4 @@
-jest.mock('../src/config/db', () => ({
+﻿jest.mock('../src/config/db', () => ({
   execute: jest.fn(),
   getConnection: jest.fn(),
 }));
@@ -18,8 +18,9 @@ function makeConnection() {
 }
 
 function authorizeCustomer() {
-  pool.execute.mockResolvedValueOnce([
+  pool.execute.mockResolvedValue([
     [{ id: 7, name: 'Customer', email: 'customer@example.com', role: 'customer' }],
+    [],
   ]);
 }
 
@@ -115,3 +116,6 @@ describe('Checkout stock reservations', () => {
     expect(connection.commit).not.toHaveBeenCalled();
   });
 });
+
+
+

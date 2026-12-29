@@ -255,6 +255,32 @@ router.delete('/reviews/:id', requireAuth, async (req, res) => {
   }
 });
 
+
+// ADMIN: List product reviews for moderation
+router.get('/admin/reviews', requireAuth, requireAdmin, async (_req, res) => {
+  try {
+    const [rows] = await pool.execute(
+      `SELECT r.id, r.product_id, r.user_id, r.order_id,
+              r.rating, r.review_text, r.status, r.created_at,
+              p.name AS product_name,
+              u.name AS customer_name
+       FROM reviews r
+       JOIN products p ON p.id = r.product_id
+       JOIN users u ON u.id = r.user_id
+       ORDER BY
+         CASE r.status
+           WHEN 'pending' THEN 0
+           WHEN 'approved' THEN 1
+           ELSE 2
+         END,
+         r.created_at DESC`
+    );
+
+    res.json({ data: rows });
+  } catch (error) {
+    res.status(500).json({ error: 'Could not load reviews for moderation' });
+  }
+});
 // ADMIN: Approve or hide review
 router.patch('/admin/reviews/:id', requireAuth, requireAdmin, async (req, res) => {
   try {
@@ -333,3 +359,4 @@ router.get('/orders/:id/tracking', requireAuth, async (req, res) => {
 });
 
 module.exports = router;
+

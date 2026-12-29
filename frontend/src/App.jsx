@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   ArrowDownUp,
   ArrowRight,
@@ -15,6 +15,10 @@ import {
 } from 'lucide-react';
 import { apiRequest } from './api.js';
 import CommercePanel from './CommercePanel.jsx';
+import ProductReviews from './ProductReviews.jsx';
+import OrderHistory from './OrderHistory.jsx';
+import AdminReviews from './AdminReviews.jsx';
+import AdminOperations from './AdminOperations.jsx';
 import AdminDashboard from './AdminDashboard.jsx';
 import { ShoppingBag } from 'lucide-react';
 import './App.css';
@@ -34,7 +38,6 @@ const categoryImages = {
 
 const initialProduct = {
   name: '',
-  sku: '',
   categoryId: '',
   description: '',
   imageUrl: '',
@@ -50,14 +53,13 @@ function formatPrice(value) {
   }).format(Number(value) || 0);
 }
 
-function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
+function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart, user }) {
   const [stock, setStock] = useState(String(product.stock_quantity));
-  const [reason, setReason] = useState('');
   const image = product.image_url || categoryImages[product.category_slug];
 
   async function submitStock(event) {
     event.preventDefault();
-    await onStockChange(product.id, Number(stock), reason);
+    await onStockChange(product.id, Number(stock));
   }
 
   return (
@@ -83,16 +85,7 @@ function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
         <p>{product.description || 'A considered everyday essential.'}</p>
         <div className="product-footer">
           <span className="inventory-count">{product.stock_quantity} available</span>
-          {!isAdmin && (
-            <button
-              className="text-action"
-              disabled={product.stock_quantity < 1}
-              onClick={() => onAddToCart(product.id)}
-              type="button"
-            >
-              Add to bag
-            </button>
-          )}
+        {!isAdmin && <button className="text-action" disabled={product.stock_quantity < 1} onClick={() => onAddToCart(product.id)} type="button">Add to bag</button>}
           {isAdmin && (
             <div className="admin-card-actions">
               <button className="text-action" onClick={() => onEdit(product)} type="button">
@@ -112,14 +105,6 @@ function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
                     type="number"
                     value={stock}
                   />
-                  <label htmlFor={`stock-reason-${product.id}`}>Reason</label>
-                  <input
-                    id={`stock-reason-${product.id}`}
-                    maxLength="500"
-                    onChange={(event) => setReason(event.target.value)}
-                    required
-                    value={reason}
-                  />
                   <button className="small-submit" type="submit">
                     Save
                   </button>
@@ -129,6 +114,7 @@ function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
           )}
         </div>
       </div>
+      <ProductReviews productId={product.id} user={user} />
     </article>
   );
 }
@@ -259,6 +245,9 @@ function App() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [productError, setProductError] = useState('');
   const [commerceOpen, setCommerceOpen] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const [adminReviewsOpen, setAdminReviewsOpen] = useState(false);
+  const [adminOperationsOpen, setAdminOperationsOpen] = useState(false);
   const [adminDashboardOpen, setAdminDashboardOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
 
@@ -309,32 +298,19 @@ function App() {
   }, [query, category, minPrice, maxPrice, inStock, page, refreshKey]);
 
   useEffect(() => {
-    if (!user || user.role === 'admin') {
-      setCartCount(0);
-      return;
-    }
-    apiRequest('/cart')
-      .then((r) => setCartCount(r.data.totalItems || 0))
-      .catch(() => setCartCount(0));
+    if (!user || user.role === 'admin') { setCartCount(0); return; }
+    apiRequest('/cart').then(r => setCartCount(r.data.totalItems || 0)).catch(() => setCartCount(0));
   }, [user, commerceOpen]);
 
   async function addToCart(productId) {
-    if (!user) {
-      setAuthMode('login');
-      return;
-    }
+    if (!user) { setAuthMode('login'); return; }
     if (user.role === 'admin') return;
     try {
-      await apiRequest('/cart/items', {
-        method: 'POST',
-        body: JSON.stringify({ productId, quantity: 1 }),
-      });
+      await apiRequest('/cart/items', { method: 'POST', body: JSON.stringify({ productId, quantity: 1 }) });
       const r = await apiRequest('/cart');
       setCartCount(r.data.totalItems || 0);
       setNotice('Added to your bag.');
-    } catch (e) {
-      setNotice(e.message);
-    }
+    } catch (e) { setNotice(e.message); }
   }
   async function logout() {
     try {
@@ -353,7 +329,6 @@ function App() {
         ? {
             id: product.id,
             name: product.name,
-            sku: product.sku || '',
             categoryId: String(product.category_id),
             description: product.description || '',
             imageUrl: product.image_url || '',
@@ -371,7 +346,6 @@ function App() {
     const values = new FormData(event.currentTarget);
     const body = {
       name: String(values.get('name')).trim(),
-      sku: String(values.get('sku')).trim() || null,
       categoryId: Number(values.get('categoryId')),
       description: String(values.get('description')).trim() || null,
       imageUrl: String(values.get('imageUrl')).trim() || null,
@@ -394,11 +368,11 @@ function App() {
     }
   }
 
-  async function adjustStock(productId, stockQuantity, note) {
+  async function adjustStock(productId, stockQuantity) {
     try {
       await apiRequest(`/admin/products/${productId}/stock`, {
         method: 'PATCH',
-        body: JSON.stringify({ stockQuantity, note }),
+        body: JSON.stringify({ stockQuantity }),
       });
       setNotice('Inventory updated.');
       setRefreshKey((value) => value + 1);
@@ -429,26 +403,10 @@ function App() {
           <a href="#catalog">Our edit</a>
         </nav>
         <div className="header-actions">
-          {user?.role !== 'admin' && (
-            <button
-              className="account-button"
-              type="button"
-              onClick={() => (user ? setCommerceOpen(true) : setAuthMode('login'))}
-            >
-              <ShoppingBag size={17} /> Bag ({cartCount})
-            </button>
-          )}
+        {user?.role !== "admin" && <button className="account-button" type="button" onClick={() => user ? setCommerceOpen(true) : setAuthMode("login")}><ShoppingBag size={17}/> Bag ({cartCount})</button>}
           {user ? (
             <>
-              {user.role === 'admin' && (
-                <button
-                  className="account-button admin-dashboard-trigger"
-                  onClick={() => setAdminDashboardOpen(true)}
-                  type="button"
-                >
-                  <SlidersHorizontal size={16} /> <span>Operations</span>
-                </button>
-              )}
+              {user.role === 'admin' && <><span className="role-label">Admin</span><button className="account-button" onClick={() => setAdminOperationsOpen(true)} type="button">Orders & Inventory</button><button className="account-button" onClick={() => setAdminDashboardOpen(true)} type="button">Admin Dashboard</button><button className="account-button" onClick={() => setAdminReviewsOpen(true)} type="button">Review Moderation</button></>}
               <span className="user-name">
                 <CircleUserRound size={17} />
                 {user.name}
@@ -632,6 +590,7 @@ function App() {
                     onStockChange={adjustStock}
                     onAddToCart={addToCart}
                     product={product}
+                    user={user}
                   />
                 ))}
               </div>
@@ -676,16 +635,15 @@ function App() {
           </span>
         </a>
         <span>Useful things. Considered well.</span>
-        <span>Â© 2026 Qveto Commerce</span>
+        <span>Ã‚Â© 2026 Qveto Commerce</span>
       </footer>
 
-      {commerceOpen && (
-        <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />
-      )}
-      {adminDashboardOpen && user?.role === 'admin' && (
-        <AdminDashboard onClose={() => setAdminDashboardOpen(false)} onNotice={setNotice} />
-      )}
-      {notice && (
+      {ordersOpen && <OrderHistory onClose={() => setOrdersOpen(false)} />}
+      {adminReviewsOpen && <AdminReviews onClose={() => setAdminReviewsOpen(false)} onNotice={setNotice} />}
+      {adminOperationsOpen && <AdminOperations onClose={() => setAdminOperationsOpen(false)} onNotice={setNotice} />}
+      {adminDashboardOpen && user?.role === 'admin' && <AdminDashboard onClose={() => setAdminDashboardOpen(false)} onNotice={setNotice} />}
+      {commerceOpen && <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />}
+    {notice && (
         <div className="notice" role="status">
           <Check size={16} />
           {notice}
@@ -732,10 +690,6 @@ function App() {
               </button>
             </div>
             <form className="product-form" onSubmit={saveProduct}>
-              <label>
-                SKU
-                <input defaultValue={productForm.sku} maxLength="64" name="sku" />
-              </label>
               <label>
                 Product name
                 <input defaultValue={productForm.name} maxLength="180" name="name" required />
@@ -809,3 +763,10 @@ function App() {
 }
 
 export default App;
+
+
+
+
+
+
+

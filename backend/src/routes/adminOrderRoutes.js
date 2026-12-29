@@ -1,5 +1,6 @@
-const express = require('express');
+﻿const express = require('express');
 const pool = require('../config/db');
+const { changeOrderStatus } = require('../services/orderLifecycle');
 const { authorize, requireAuth } = require('../middleware/auth');
 const { cancelOrder } = require('../services/orderLifecycleService');
 const { recordOrderActivity } = require('../services/stockReservationService');
@@ -83,6 +84,45 @@ router.get('/', async (req, res) => {
   }
 });
 
+router.get('/:id', async (req, res) => {
+  const id = Number(req.params.id);
+
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return res.status(400).json({ error: 'Invalid order ID' });
+  }
+
+  try {
+    const [orders] = await pool.execute(
+      'SELECT * FROM orders WHERE id = ? LIMIT 1',
+      [id]
+    );
+
+    if (!orders.length) {
+      return res.status(404).json({ error: 'Order not found' });
+    }
+
+    const [items] = await pool.execute(
+      'SELECT * FROM order_items WHERE order_id = ?',
+      [id]
+    );
+
+    const [history] = await pool.execute(
+      `SELECT id, previous_status, new_status, note, created_at
+       FROM order_status_history
+       WHERE order_id = ?
+       ORDER BY created_at ASC, id ASC`,
+      [id]
+    );
+
+    return res.json({
+      data: { ...orders[0], items, statusHistory: history },
+    });
+  } catch (_error) {
+    return res.status(500).json({ error: 'Unable to retrieve order details' });
+  }
+});
+
+
 router.get('/:orderId/activity', async (req, res) => {
   const orderId = parseId(req.params.orderId);
   if (!orderId) return res.status(400).json({ error: 'Invalid order ID' });
@@ -106,6 +146,23 @@ router.patch('/:orderId/status', async (req, res) => {
   const orderId = parseId(req.params.orderId);
   const { status, carrier, trackingNumber } = req.body || {};
   if (!orderId) return res.status(400).json({ error: 'Invalid order ID' });
+
+  if (['confirmed', 'cancelled'].includes(status)) {
+    try {
+      const data = await changeOrderStatus({
+        orderId,
+        newStatus: status,
+        actorUserId: req.user.id,
+        note: req.body?.note || 'Status updated by administrator',
+      });
+      return res.json({ message: 'Order status updated', data });
+    } catch (error) {
+      return res.status(error.status || 500).json({
+        error: error.status ? error.message : 'Unable to update order status',
+      });
+    }
+  }
+
   if (!['processing', 'shipped', 'delivered'].includes(status)) {
     return res.status(400).json({ error: 'Unsupported fulfillment status' });
   }
@@ -320,3 +377,5 @@ router.patch('/:orderId/refunds/:refundId', async (req, res) => {
 });
 
 module.exports = router;
+
+
