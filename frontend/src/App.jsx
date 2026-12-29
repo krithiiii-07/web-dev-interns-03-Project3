@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   ArrowDownUp,
   ArrowRight,
@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import { apiRequest } from './api.js';
 import CommercePanel from './CommercePanel.jsx';
+import ProductReviews from './ProductReviews.jsx';
+import OrderHistory from './OrderHistory.jsx';
+import AdminReviews from './AdminReviews.jsx';
 import { ShoppingBag } from 'lucide-react';
 import './App.css';
 
@@ -48,7 +51,7 @@ function formatPrice(value) {
   }).format(Number(value) || 0);
 }
 
-function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
+function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart, user }) {
   const [stock, setStock] = useState(String(product.stock_quantity));
   const image = product.image_url || categoryImages[product.category_slug];
 
@@ -109,6 +112,7 @@ function ProductCard({ product, isAdmin, onEdit, onStockChange, onAddToCart }) {
           )}
         </div>
       </div>
+      <ProductReviews productId={product.id} user={user} />
     </article>
   );
 }
@@ -239,6 +243,8 @@ function App() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [productError, setProductError] = useState('');
   const [commerceOpen, setCommerceOpen] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);
+  const [adminReviewsOpen, setAdminReviewsOpen] = useState(false);
   const [cartCount, setCartCount] = useState(0);
 
   useEffect(() => {
@@ -396,7 +402,7 @@ function App() {
         {user?.role !== "admin" && <button className="account-button" type="button" onClick={() => user ? setCommerceOpen(true) : setAuthMode("login")}><ShoppingBag size={17}/> Bag ({cartCount})</button>}
           {user ? (
             <>
-              {user.role === 'admin' && <span className="role-label">Admin</span>}
+              {user.role === 'admin' && <><span className="role-label">Admin</span><button className="account-button" onClick={() => setAdminReviewsOpen(true)} type="button">Review Moderation</button></>}
               <span className="user-name">
                 <CircleUserRound size={17} />
                 {user.name}
@@ -580,6 +586,7 @@ function App() {
                     onStockChange={adjustStock}
                     onAddToCart={addToCart}
                     product={product}
+                    user={user}
                   />
                 ))}
               </div>
@@ -624,9 +631,11 @@ function App() {
           </span>
         </a>
         <span>Useful things. Considered well.</span>
-        <span>Â© 2026 Qveto Commerce</span>
+        <span>Ã‚Â© 2026 Qveto Commerce</span>
       </footer>
 
+      {ordersOpen && <OrderHistory onClose={() => setOrdersOpen(false)} />}
+      {adminReviewsOpen && <AdminReviews onClose={() => setAdminReviewsOpen(false)} onNotice={setNotice} />}
       {commerceOpen && <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />}
     {notice && (
         <div className="notice" role="status">
@@ -748,3 +757,6 @@ function App() {
 }
 
 export default App;
+
+
+
