@@ -1,19 +1,29 @@
 ﻿const express = require('express');
 const pool = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
+const {
+  ReservationError,
+  recordOrderActivity,
+  reserveStockForOrder,
+} = require('../services/stockReservationService');
+const { cancelOrder, requestRefund } = require('../services/orderLifecycleService');
 
 const router = express.Router();
 router.use(requireAuth);
 
 router.post('/checkout', async (req, res) => {
   const shippingAddressId = Number(req.body?.shippingAddressId);
-  const billingAddressId = req.body?.billingAddressId == null
-    ? null : Number(req.body.billingAddressId);
-  const couponCode = String(req.body?.couponCode || '').trim().toUpperCase();
+  const billingAddressId =
+    req.body?.billingAddressId == null ? null : Number(req.body.billingAddressId);
+  const couponCode = String(req.body?.couponCode || '')
+    .trim()
+    .toUpperCase();
 
-  if (!Number.isSafeInteger(shippingAddressId) || shippingAddressId < 1 ||
-      (billingAddressId !== null &&
-       (!Number.isSafeInteger(billingAddressId) || billingAddressId < 1))) {
+  if (
+    !Number.isSafeInteger(shippingAddressId) ||
+    shippingAddressId < 1 ||
+    (billingAddressId !== null && (!Number.isSafeInteger(billingAddressId) || billingAddressId < 1))
+  ) {
     return res.status(400).json({ error: 'Valid address IDs are required' });
   }
 
@@ -33,8 +43,10 @@ router.post('/checkout', async (req, res) => {
       [req.user.id, shippingAddressId, billingAddressId || shippingAddressId]
     );
 
-    if (!addresses.some(a => a.id === shippingAddressId) ||
-        (billingAddressId && !addresses.some(a => a.id === billingAddressId))) {
+    if (
+      !addresses.some((a) => a.id === shippingAddressId) ||
+      (billingAddressId && !addresses.some((a) => a.id === billingAddressId))
+    ) {
       await connection.rollback();
       return res.status(400).json({ error: 'Invalid or inaccessible address' });
     }
@@ -56,6 +68,7 @@ router.post('/checkout', async (req, res) => {
        FROM cart_items ci
        JOIN products p ON p.id = ci.product_id
        WHERE ci.cart_id = ?
+        ORDER BY p.id
        FOR UPDATE`,
       [cartId]
     );
@@ -68,10 +81,10 @@ router.post('/checkout', async (req, res) => {
     let subtotal = 0;
     for (const item of items) {
       const price = Number(item.price_minor_units);
-      if (!item.is_active || item.stock_quantity < item.quantity) {
+      if (!item.is_active) {
         await connection.rollback();
         return res.status(409).json({
-          error: `Insufficient stock or inactive product: ${item.name}`
+          error: `Inactive product: ${item.name}`,
         });
       }
       if (!Number.isSafeInteger(price) || price < 0) {
@@ -110,8 +123,7 @@ router.post('/checkout', async (req, res) => {
         return res.status(400).json({ error: 'Minimum order amount not reached' });
       }
 
-      if (coupon.usage_limit !== null &&
-          Number(coupon.usage_count) >= Number(coupon.usage_limit)) {
+      if (coupon.usage_limit !== null && Number(coupon.usage_count) >= Number(coupon.usage_limit)) {
         await connection.rollback();
         return res.status(400).json({ error: 'Coupon usage limit reached' });
       }
@@ -128,14 +140,14 @@ router.post('/checkout', async (req, res) => {
         }
       }
 
-      discount = coupon.discount_type === 'percentage'
-        ? Math.floor(subtotal * Number(coupon.discount_value) / 100)
-        : Math.min(subtotal, Number(coupon.discount_value));
+      discount =
+        coupon.discount_type === 'percentage'
+          ? Math.floor((subtotal * Number(coupon.discount_value)) / 100)
+          : Math.min(subtotal, Number(coupon.discount_value));
     }
 
     const total = subtotal - discount;
-    const orderNumber = 'ORD-' + require('crypto').randomUUID()
-      .replaceAll('-', '').toUpperCase();
+    const orderNumber = 'ORD-' + require('crypto').randomUUID().replaceAll('-', '').toUpperCase();
 
     const [order] = await connection.execute(
       `INSERT INTO orders
@@ -144,9 +156,17 @@ router.post('/checkout', async (req, res) => {
         discount_minor_units, tax_minor_units, shipping_minor_units,
         total_minor_units)
        VALUES (?, ?, ?, ?, 'pending', 'unpaid', 'INR', ?, ?, 0, 0, ?)`,
-      [orderNumber, req.user.id, shippingAddressId,
-       billingAddressId, subtotal, discount, total]
+      [orderNumber, req.user.id, shippingAddressId, billingAddressId, subtotal, discount, total]
     );
+
+    await recordOrderActivity(connection, {
+      orderId: order.insertId,
+      actorUserId: req.user.id,
+      eventType: 'order_created',
+      fromStatus: null,
+      toStatus: 'pending',
+      reason: 'Customer checkout',
+    });
 
     for (const item of items) {
       await connection.execute(
@@ -154,25 +174,22 @@ router.post('/checkout', async (req, res) => {
          (order_id, product_id, product_name_snapshot, description_snapshot,
           quantity, unit_price_minor_units)
          VALUES (?, ?, ?, ?, ?, ?)`,
-        [order.insertId, item.product_id, item.name,
-         item.description || null, item.quantity, item.price_minor_units]
-      );
-
-      await connection.execute(
-        `UPDATE products
-         SET stock_quantity = stock_quantity - ?
-         WHERE id = ? AND stock_quantity >= ?`,
-        [item.quantity, item.product_id, item.quantity]
-      );
-
-      await connection.execute(
-        `INSERT INTO inventory_movements
-         (product_id, actor_user_id, order_id, movement_type,
-          quantity_delta, note)
-         VALUES (?, ?, ?, 'sale', ?, 'Customer checkout')`,
-        [item.product_id, req.user.id, order.insertId, -item.quantity]
+        [
+          order.insertId,
+          item.product_id,
+          item.name,
+          item.description || null,
+          item.quantity,
+          item.price_minor_units,
+        ]
       );
     }
+
+    const reservation = await reserveStockForOrder(connection, {
+      orderId: order.insertId,
+      actorUserId: req.user.id,
+      items,
+    });
 
     if (coupon) {
       await connection.execute(
@@ -182,16 +199,12 @@ router.post('/checkout', async (req, res) => {
         [coupon.id, req.user.id, order.insertId, discount]
       );
 
-      await connection.execute(
-        'UPDATE coupons SET usage_count = usage_count + 1 WHERE id = ?',
-        [coupon.id]
-      );
+      await connection.execute('UPDATE coupons SET usage_count = usage_count + 1 WHERE id = ?', [
+        coupon.id,
+      ]);
     }
 
-    await connection.execute(
-      "UPDATE carts SET status = 'converted' WHERE id = ?",
-      [cartId]
-    );
+    await connection.execute("UPDATE carts SET status = 'converted' WHERE id = ?", [cartId]);
 
     await connection.commit();
 
@@ -206,18 +219,21 @@ router.post('/checkout', async (req, res) => {
         subtotalMinorUnits: subtotal,
         discountMinorUnits: discount,
         totalMinorUnits: total,
-        couponCode: coupon?.code || null
-      }
+        reservationExpiresAt: reservation.expiresAt.toISOString(),
+        couponCode: coupon?.code || null,
+      },
     });
   } catch (error) {
     if (connection) await connection.rollback();
+    if (error instanceof ReservationError) {
+      return res.status(error.status).json({ error: error.message });
+    }
     console.error('Checkout error:', error);
     return res.status(500).json({ error: 'Checkout failed' });
   } finally {
     if (connection) connection.release();
   }
 });
-
 
 router.get('/', async (req, res) => {
   try {
@@ -240,10 +256,10 @@ router.get('/:id', async (req, res) => {
   }
 
   try {
-    const [orders] = await pool.execute(
-      `SELECT * FROM orders WHERE id = ? AND user_id = ?`,
-      [id, req.user.id]
-    );
+    const [orders] = await pool.execute(`SELECT * FROM orders WHERE id = ? AND user_id = ?`, [
+      id,
+      req.user.id,
+    ]);
     if (!orders.length) {
       return res.status(404).json({ error: 'Order not found' });
     }
@@ -261,5 +277,76 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-module.exports = router;
+router.post('/:id/refunds', async (req, res) => {
+  const orderId = Number(req.params.id);
+  const amount = req.body?.amountMinorUnits;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!Number.isSafeInteger(orderId) || orderId < 1) {
+    return res.status(400).json({ error: 'Invalid order ID' });
+  }
+  if (amount !== undefined && (!Number.isSafeInteger(amount) || amount < 1)) {
+    return res.status(400).json({ error: 'amountMinorUnits must be a positive integer' });
+  }
+  if (!reason || reason.length > 500) {
+    return res.status(400).json({ error: 'A refund reason of 1-500 characters is required' });
+  }
 
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const result = await requestRefund(connection, {
+      orderId,
+      userId: req.user.id,
+      amountMinorUnits: amount,
+      reason,
+    });
+    if (result.error) {
+      await connection.rollback();
+      return res.status(result.status).json({ error: result.error });
+    }
+    await connection.commit();
+    return res.status(201).json({ data: result.data });
+  } catch (_error) {
+    if (connection) await connection.rollback();
+    return res.status(500).json({ error: 'Unable to request refund' });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+router.post('/:id/cancel', async (req, res) => {
+  const id = Number(req.params.id);
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return res.status(400).json({ error: 'Invalid order ID' });
+  }
+  if (!reason || reason.length > 500) {
+    return res.status(400).json({ error: 'A cancellation reason of 1-500 characters is required' });
+  }
+
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const result = await cancelOrder(connection, {
+      orderId: id,
+      actorUserId: req.user.id,
+      ownerUserId: req.user.id,
+      reason,
+    });
+    if (result.error) {
+      await connection.rollback();
+      return res.status(result.status).json({ error: result.error });
+    }
+    await connection.commit();
+    return res.json({ data: result.data });
+  } catch (_error) {
+    if (connection) await connection.rollback();
+    return res.status(500).json({ error: 'Unable to cancel order' });
+  } finally {
+    if (connection) connection.release();
+  }
+});
+
+module.exports = router;

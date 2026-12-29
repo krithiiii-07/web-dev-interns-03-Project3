@@ -136,7 +136,6 @@ export default function CommercePanel({onClose,onNotice}) {
     finally { setBusy(false); }
   }
 
-  const count = cart.reduce((sum,item)=>sum+Number(item.quantity),0);
   const total = cart.reduce((sum,item)=>sum+Number(item.price)*Number(item.quantity),0);
 
   return <div className="commerce-backdrop" onMouseDown={e=>e.target===e.currentTarget&&onClose()}>

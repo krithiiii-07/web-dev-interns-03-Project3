@@ -69,7 +69,7 @@ router.get('/', async (req, res) => {
 
   try {
     const [rows] = await pool.execute(
-      `SELECT p.id, p.name, p.description, p.price, p.image_url,
+      `SELECT p.id, p.sku, p.name, p.description, p.price, p.image_url,
               p.stock_quantity, p.reorder_threshold, c.id AS category_id,
               c.name AS category_name, c.slug AS category_slug
        FROM products p JOIN categories c ON c.id = p.category_id
@@ -98,7 +98,7 @@ router.get('/:id', async (req, res) => {
 
   try {
     const [rows] = await pool.execute(
-      `SELECT p.id, p.name, p.description, p.price, p.image_url,
+      `SELECT p.id, p.sku, p.name, p.description, p.price, p.image_url,
               p.stock_quantity, p.reorder_threshold, c.id AS category_id,
               c.name AS category_name, c.slug AS category_slug
        FROM products p JOIN categories c ON c.id = p.category_id

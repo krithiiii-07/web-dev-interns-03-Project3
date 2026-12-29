@@ -44,6 +44,9 @@ Requirements: Node.js 20 or newer, npm, MySQL 8 or newer, and Git.
    mysql -u root -p project3_db < backend/database/migrations/002_create_commerce_tables.sql
    mysql -u root -p project3_db < backend/database/migrations/003_create_auth_sessions.sql
    mysql -u root -p project3_db < backend/database/migrations/004_add_payment_idempotency_and_snapshots.sql
+   mysql -u root -p project3_db < backend/database/migrations/005_add_product_active_status.sql
+   mysql -u root -p project3_db < backend/database/migrations/006_week3_store_features.sql
+   mysql -u root -p project3_db < backend/database/migrations/007_week3_inventory_order_engine.sql
    ```
 
 4. Seed demo catalog data:
@@ -73,7 +76,7 @@ npm run lint
 npm run format:check
 ```
 
-See [Week 1 requirements](docs/week1-requirements.md), [catalog API](docs/catalog-api.md), and [database schema](docs/database-schema.md).
+See [Week 1 requirements](docs/week1-requirements.md), [Week 3 inventory and order engine](docs/week3-inventory-order-engine.md), [catalog API](docs/catalog-api.md), and [database schema](docs/database-schema.md).
 
 ## Git Workflow
 
