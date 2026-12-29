@@ -637,7 +637,8 @@ function App() {
       </footer>
 
       {ordersOpen && <OrderHistory onClose={() => setOrdersOpen(false)} />}
-      {adminReviewsOpen && <AdminReviews onClose={() => setAdminReviewsOpen(false)} onNotice={setNotice} />}`r`n      {adminOperationsOpen && <AdminOperations onClose={() => setAdminOperationsOpen(false)} onNotice={setNotice} />}
+      {adminReviewsOpen && <AdminReviews onClose={() => setAdminReviewsOpen(false)} onNotice={setNotice} />}
+      {adminOperationsOpen && <AdminOperations onClose={() => setAdminOperationsOpen(false)} onNotice={setNotice} />}
       {commerceOpen && <CommercePanel onClose={() => setCommerceOpen(false)} onNotice={setNotice} />}
     {notice && (
         <div className="notice" role="status">
@@ -759,6 +760,7 @@ function App() {
 }
 
 export default App;
+
 
 
 
