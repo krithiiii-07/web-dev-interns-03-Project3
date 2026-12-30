@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest } from './api.js';
+import AdminCoupons from './AdminCoupons.jsx';
 
 const money = (minorUnits) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(
@@ -280,7 +281,7 @@ function OrderRow({ order, onRefresh, onMessage }) {
         <div>
           <span className="admin-order-number">{order.order_number}</span>
           <span className="admin-cell-subtitle">
-            {order.customer_name} · {new Date(order.placed_at).toLocaleDateString()}
+            {order.customer_name} Â· {new Date(order.placed_at).toLocaleDateString()}
           </span>
         </div>
         <strong>{money(order.total_minor_units)}</strong>
@@ -368,7 +369,7 @@ function OrderRow({ order, onRefresh, onMessage }) {
         {order.latest_refund_id && (
           <div className="admin-refund-actions">
             <span>
-              Refund · {order.latest_refund_status} ·{' '}
+              Refund Â· {order.latest_refund_status} Â·{' '}
               {money(order.latest_refund_amount_minor_units)}
             </span>
             {!['refunded', 'rejected', 'failed', 'cancelled'].includes(
@@ -446,12 +447,12 @@ function OrderRow({ order, onRefresh, onMessage }) {
                 <time>{new Date(event.created_at).toLocaleString()}</time>
                 <strong>{event.event_type.replaceAll('_', ' ')}</strong>
                 <span>
-                  {event.from_status && `${event.from_status} → `}
+                  {event.from_status && `${event.from_status} â†’ `}
                   {event.to_status || ''}
                 </span>
                 <span>
                   {event.actor_name || 'System'}
-                  {event.reason ? ` · ${event.reason}` : ''}
+                  {event.reason ? ` Â· ${event.reason}` : ''}
                 </span>
               </div>
             ))
@@ -648,6 +649,7 @@ export default function AdminDashboard({ onClose, onNotice }) {
             </div>
           </div>
         )}
+        {tab === 'coupons' && <AdminCoupons onMessage={onNotice} />}
         <footer className="admin-dashboard-footer">
           <span>Changes are recorded in the audit history.</span>
           <button className="text-action" onClick={onClose} type="button">
@@ -658,3 +660,4 @@ export default function AdminDashboard({ onClose, onNotice }) {
     </div>
   );
 }
+
