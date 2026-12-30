@@ -139,3 +139,69 @@ describe('Administrator catalog API', () => {
     expect(pool.getConnection).not.toHaveBeenCalled();
   });
 });
+
+describe('Server-side product price validation', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  const token = 'p'.repeat(43);
+
+  async function createProduct(priceMinorUnits) {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 1, name: 'Admin', email: 'admin@example.com', role: 'admin' }],
+      [],
+    ]);
+
+    return request(app)
+      .post('/api/admin/products')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Price Test Product',
+        categoryId: 1,
+        priceMinorUnits,
+      });
+  }
+
+  test.each([
+    -1,
+    10000000000,
+    12.5,
+    '1299',
+    null,
+    NaN,
+  ])('rejects invalid price value: %s', async (price) => {
+    const response = await createProduct(price);
+
+    expect(response.status).toBe(400);
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+
+  test('accepts zero as a valid price boundary', async () => {
+    const connection = makeConnection();
+    connection.execute
+      .mockResolvedValueOnce([{ insertId: 20 }])
+      .mockResolvedValueOnce([{}]);
+
+    pool.getConnection.mockResolvedValueOnce(connection);
+
+    const response = await createProduct(0);
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.priceMinorUnits).toBe(0);
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+  });
+
+  test('accepts the maximum supported price', async () => {
+    const connection = makeConnection();
+    connection.execute
+      .mockResolvedValueOnce([{ insertId: 21 }])
+      .mockResolvedValueOnce([{}]);
+
+    pool.getConnection.mockResolvedValueOnce(connection);
+
+    const response = await createProduct(9999999999);
+
+    expect(response.status).toBe(201);
+    expect(response.body.data.priceMinorUnits).toBe(9999999999);
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+  });
+});

@@ -253,3 +253,111 @@ describe('Payment-driven inventory reservations', () => {
     expect(pool.getConnection).not.toHaveBeenCalled();
   });
 });
+
+describe('Mock payment event validation', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.NODE_ENV = 'test';
+    delete process.env.MOCK_PAYMENT_ENABLED;
+  });
+
+  function authorize() {
+    pool.execute.mockResolvedValueOnce([
+      [{ id: 7, name: 'Customer', email: 'customer@example.com', role: 'customer' }],
+    ]);
+  }
+
+  test.each([
+    [{ paymentAttemptId: 0, eventId: 'evt-1', status: 'succeeded' }],
+    [{ paymentAttemptId: -1, eventId: 'evt-2', status: 'succeeded' }],
+    [{ paymentAttemptId: 55, eventId: '', status: 'succeeded' }],
+    [{ paymentAttemptId: 55, eventId: 'evt-3', status: 'pending' }],
+    [{ paymentAttemptId: 55, eventId: 'evt-4', status: 'unknown' }],
+    [{ paymentAttemptId: 1.5, eventId: 'evt-5', status: 'failed' }],
+  ])('rejects invalid payment event data: %j', async (payload) => {
+    authorize();
+
+    const response = await request(app)
+      .post('/api/payments/mock-confirm')
+      .set('Authorization', `Bearer ${'d'.repeat(43)}`)
+      .send(payload);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toMatch(/Invalid payment event/);
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+
+  test('does not allow a customer to confirm another customer payment', async () => {
+    authorize();
+
+    const connection = {
+      beginTransaction: jest.fn().mockResolvedValue(undefined),
+      query: jest
+        .fn()
+        .mockResolvedValueOnce([[{ order_id: 101 }]])
+        .mockResolvedValueOnce([
+          [{ id: 101, user_id: 99, total_minor_units: 1299, currency: 'INR', status: 'pending' }],
+        ]),
+      commit: jest.fn(),
+      rollback: jest.fn().mockResolvedValue(undefined),
+      release: jest.fn(),
+    };
+    pool.getConnection.mockResolvedValueOnce(connection);
+
+    const response = await request(app)
+      .post('/api/payments/mock-confirm')
+      .set('Authorization', `Bearer ${'e'.repeat(43)}`)
+      .send({ paymentAttemptId: 55, eventId: 'evt-owner-check', status: 'succeeded' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toMatch(/not found/i);
+    expect(connection.rollback).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['amount', 999, 'INR'],
+    ['currency', 1299, 'USD'],
+  ])('ignores a payment with mismatched %s', async (_type, amount, currency) => {
+    authorize();
+
+    const connection = {
+      beginTransaction: jest.fn().mockResolvedValue(undefined),
+      query: jest
+        .fn()
+        .mockResolvedValueOnce([[{ order_id: 101 }]])
+        .mockResolvedValueOnce([
+          [{ id: 101, user_id: 7, total_minor_units: 1299, currency: 'INR', status: 'pending' }],
+        ])
+        .mockResolvedValueOnce([
+          [{
+            id: 55,
+            order_id: 101,
+            user_id: 7,
+            status: 'initiated',
+            amount_minor_units: amount,
+            currency,
+          }],
+        ])
+        .mockResolvedValueOnce([{ insertId: 1 }])
+        .mockResolvedValueOnce([{ affectedRows: 1 }]),
+      execute: jest.fn(),
+      commit: jest.fn().mockResolvedValue(undefined),
+      rollback: jest.fn().mockResolvedValue(undefined),
+      release: jest.fn(),
+    };
+    pool.getConnection.mockResolvedValueOnce(connection);
+
+    const response = await request(app)
+      .post('/api/payments/mock-confirm')
+      .set('Authorization', `Bearer ${'f'.repeat(43)}`)
+      .send({ paymentAttemptId: 55, eventId: `evt-mismatch-${_type}`, status: 'succeeded' });
+
+    expect(response.status).toBe(409);
+    expect(response.body.message).toMatch(/Out-of-order/);
+    expect(connection.query.mock.calls[4][0]).toContain('processing_status');
+    expect(connection.execute).not.toHaveBeenCalled();
+    expect(connection.commit).toHaveBeenCalledTimes(1);
+    expect(connection.release).toHaveBeenCalledTimes(1);
+  });
+});
