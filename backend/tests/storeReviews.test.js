@@ -148,3 +148,44 @@ describe('Product Reviews API', () => {
     expect(response.status).toBe(403);
   });
 });
+
+
+describe('Review ownership security', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  test('prevents a customer from editing another customer review', async () => {
+    authenticate('customer');
+    pool.execute.mockResolvedValueOnce([{ affectedRows: 0 }]);
+
+    const response = await request(app)
+      .patch('/api/store/reviews/99')
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({
+        rating: 1,
+        reviewText: 'Unauthorized edit',
+      });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe('Review not found');
+
+    const [query, params] = pool.execute.mock.calls[1];
+    expect(query).toContain('WHERE id = ? AND user_id = ?');
+    expect(params).toEqual([1, 'Unauthorized edit', 99, 7]);
+  });
+
+  test('prevents a customer from deleting another customer review', async () => {
+    authenticate('customer');
+    pool.execute.mockResolvedValueOnce([{ affectedRows: 0 }]);
+
+    const response = await request(app)
+      .delete('/api/store/reviews/99')
+      .set('Authorization', `Bearer ${customerToken}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe('Review not found');
+
+    const [query, params] = pool.execute.mock.calls[1];
+    expect(query).toContain('WHERE id = ? AND user_id = ?');
+    expect(params).toEqual([99, 7]);
+  });
+});
