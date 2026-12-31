@@ -205,3 +205,37 @@ describe('Server-side product price validation', () => {
     expect(connection.commit).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe('Administrator authentication security', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  test('rejects admin requests without a token', async () => {
+    const response = await request(app)
+      .post('/api/admin/products')
+      .send({
+        name: 'Unauthorized Product',
+        categoryId: 1,
+        priceMinorUnits: 1299,
+      });
+
+    expect(response.status).toBe(401);
+    expect(pool.execute).not.toHaveBeenCalled();
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+
+  test('rejects malformed tokens on admin routes', async () => {
+    const response = await request(app)
+      .post('/api/admin/products')
+      .set('Authorization', 'Bearer invalid token')
+      .send({
+        name: 'Unauthorized Product',
+        categoryId: 1,
+        priceMinorUnits: 1299,
+      });
+
+    expect(response.status).toBe(401);
+    expect(pool.execute).not.toHaveBeenCalled();
+    expect(pool.getConnection).not.toHaveBeenCalled();
+  });
+});

@@ -130,3 +130,57 @@ describe('Authentication API', () => {
     });
   });
 });
+
+
+describe('Authentication security checks', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  test('rejects requests without an authorization header', async () => {
+    const response = await request(app).get('/api/auth/me');
+
+    expect(response.status).toBe(401);
+    expect(response.body.error).toBe('Authentication required');
+    expect(pool.execute).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    'Basic abc123',
+    'Bearer',
+    'Bearer invalid token',
+    'Bearer token@123',
+    'bearer abc123',
+  ])('rejects malformed authorization header: %s', async (authorization) => {
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', authorization);
+
+    expect(response.status).toBe(401);
+    expect(pool.execute).not.toHaveBeenCalled();
+  });
+
+  test('rejects an invalid or expired session', async () => {
+    pool.execute.mockResolvedValueOnce([[]]);
+
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${'x'.repeat(43)}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error).toBe('Invalid or expired session');
+
+    const query = pool.execute.mock.calls[0][0];
+    expect(query).toContain('revoked_at IS NULL');
+    expect(query).toContain('expires_at > CURRENT_TIMESTAMP');
+  });
+
+  test('returns an error when session verification fails in the database', async () => {
+    pool.execute.mockRejectedValueOnce(new Error('Database unavailable'));
+
+    const response = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${'z'.repeat(43)}`);
+
+    expect(response.status).toBe(500);
+    expect(response.body.error).toBe('Unable to authenticate request');
+  });
+});
